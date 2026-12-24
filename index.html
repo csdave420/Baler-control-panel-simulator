@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Baler panel simulator</title>
+<meta name="claude:search" content="A working simulator of a two-ram baler operator panel. You turn the key, start the pumps, work the rams, bale gate, strapper and decompression platen, and watch a cutaway baler make bales while the lamps, pressure gauge and eject ram position display respond. It has 13 step-by-step lessons, manual, semi-auto and auto modes, and 16 faults to practise on. Looks like a worn grey steel console with cream engraved plates. Also: control panel trainer, HMI, operator training.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Dosis:wght@600;700&display=swap">
+<style>
+:root{color-scheme:dark;--shop:#24272a;--shop2:#1b1d20;--plate:#e8e1c9;--ink:#1c1b17;--paint:#8d959e;--red:#c61f2c;--hi:#ffd23c;--mk:#ffd23c;--mki:#15161a;--txt:#f0ebdc;--dim:#b9b8b0}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--shop);color:var(--txt);font:16px/1.5 Barlow,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+h1,h2{font-weight:700;line-height:1.05;margin:0;letter-spacing:-.01em}
+h1{font-size:clamp(24px,3.4vw,36px)}h2{font-size:clamp(26px,3.4vw,38px)}
+.in{max-width:1240px;margin:0 auto;padding-inline:max(16px,2.5vw)}
+button{font:600 15px Barlow,Arial,sans-serif;color:inherit;background:none;border:1.5px solid #6a6f74;border-radius:6px;min-height:44px;padding:6px 13px;cursor:pointer;touch-action:manipulation}
+button[aria-pressed=true]{background:var(--plate);color:var(--ink);border-color:var(--plate)}
+:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding-block:16px 10px}
+header .in{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;justify-content:space-between}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.top{position:sticky;top:0;z-index:3;background:var(--shop2);border-block:1px solid #000}
+.top .in{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:8px 26px;align-items:center}
+#yard{display:block;width:100%;height:clamp(190px,29vh,310px)}
+#now{font-size:clamp(17px,1.9vw,23px);font-weight:700;line-height:1.2;margin:0}
+#next{margin:5px 0 0;color:var(--txt);font-weight:500;line-height:1.35;min-height:2.7em}
+#next.warn{color:#ff9d8f}
+.mt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:10px 0 0;font-size:14px;color:var(--dim)}
+.mt b{display:block;color:var(--txt);font-size:19px;font-variant-numeric:tabular-nums;line-height:1.2}
+.mt i{display:block;height:5px;background:#3c4145;margin-top:5px;position:relative}
+.mt i u{position:absolute;inset:0 auto 0 0;background:var(--plate)}
+.mt i s{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--hi)}
+#go-les{background:var(--hi);color:#1c1b17;border-color:var(--hi)}
+#les{margin:0 0 8px}#les div{display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:15px;line-height:1.25}#les button{min-height:36px;padding:3px 11px;font-size:14px;flex:none}#les i{display:block;height:4px;background:#3c4145;margin-top:6px}#les u{display:block;height:4px;background:var(--hi);transition:width .3s}
+#why2{margin:3px 0 0;font-size:15px;line-height:1.35;color:var(--dim)}#opts{margin-top:8px}#opts button{text-align:left;line-height:1.25}#opts button:disabled{opacity:.45;text-decoration:line-through}#opts .go{background:var(--hi);color:#1c1b17;border-color:var(--hi)}
+#next b{background:var(--mk);color:var(--mki);box-shadow:0 0 0 1px var(--mki);padding:0 5px;border-radius:4px;font-weight:700;-webkit-box-decoration-break:clone;box-decoration-break:clone}#find.far{display:block;background:var(--mk);color:var(--mki);border-color:var(--mki);box-shadow:0 0 0 2px var(--mk)}#opts.ask button:not(:disabled){box-shadow:0 0 0 2px var(--mk),0 0 0 3px var(--mki)}#find{display:none}.nx{display:flex;gap:12px;align-items:center;justify-content:space-between}.nx p{flex:1}
+@media(max-width:760px){
+ .top .in{grid-template-columns:minmax(0,1fr);padding-block:0 8px;gap:0}
+ #yard{height:clamp(150px,25vh,205px)}
+ #next{min-height:0;font-size:15px}.mt{margin-top:6px;gap:10px;font-size:13px}.mt b{font-size:16px}
+ header{padding-block:12px 8px}header button,.bar button,#find{padding:6px 11px;font-size:14px}header .row{flex-wrap:nowrap;gap:5px}header .row button{padding:6px 8px;white-space:nowrap}.in.bar{flex-wrap:nowrap;gap:6px;padding-block:8px}.bar .row button{padding:6px 7px}.bar .row{gap:5px}.bar .row #colb{width:38px;padding:0}.bar .row{flex-wrap:nowrap}.nx{min-height:48px}#next{margin-top:2px}
+ .lesson .mt{display:none}.lesson #yard{height:clamp(130px,20vh,170px)}.lesson #now{font-size:14px;font-weight:500;color:var(--dim)}#why2{font-size:14px}
+}
+</style>
+<header><div class="in">
+ <h1>Baler panel simulator</h1>
+ <div class="row" id="presets">
+  <button id="go-les">Lessons</button><button id="pre-photo">Photo state</button><button id="pre-cold">Cold start</button><button id="pre-auto">Auto run</button>
+ </div>
+</div></header>
+<div class="top"><div class="in">
+ <canvas id="yard" role="img" aria-label="Cutaway view of the baler showing the rams, bale gate, strapper and bale moving"></canvas>
+ <div>
+  <div id="les" hidden><div><strong id="les-t"></strong><button id="les-x">Exit</button></div><i><u id="les-b"></u></i></div>
+  <p id="now" aria-live="polite"></p>
+  <div class="nx"><p id="next"></p><button id="find">Show me</button></div>
+  <p id="why2" hidden></p><div class="row" id="opts"></div>
+  <div class="mt">
+   <div>Charge box<b id="v-ch"></b><i><u id="b-ch"></u><s id="t-ch"></s></i></div>
+   <div>Bale chamber<b id="v-m"></b><i><u id="b-m"></u><s id="t-m"></s></i></div>
+   <div>Oil<b id="v-o"></b><i><u id="b-o"></u></i></div>
+  </div>
+ </div>
+</div></div>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:space-between;padding-block:12px}
+#desk{overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:20px;scrollbar-color:#6a6f74 transparent}
+#panel{display:block;width:min(100%,1240px);margin:0 auto;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;overflow:visible}
+.zoom #panel{width:1000px;max-width:none;margin-inline:16px}
+#panel text{font-family:Dosis,"Arial Narrow",Arial,sans-serif;font-weight:600;fill:#23211b;text-anchor:middle;pointer-events:none}
+#panel .c{cursor:pointer}#panel .c:focus{outline:none}
+#panel .c:focus-visible .ring{stroke:#111;stroke-width:5;opacity:1;animation:none}
+.ring{fill:none;stroke:var(--hi);stroke-width:9;opacity:0;pointer-events:none}
+#hl{pointer-events:none}#hl .hlp{animation:pulse .7s ease-in-out infinite alternate}#hl .hlt{animation:bob .7s ease-in-out infinite alternate}#hl text{fill:var(--mki);font-weight:700}
+@keyframes pulse{from{opacity:.45}to{opacity:1}}@keyframes bob{from{transform:translateY(0)}to{transform:translateY(5px)}}
+.hlb{outline:5px solid var(--mk);outline-offset:3px;box-shadow:0 0 0 3px var(--mki),0 0 0 10px var(--mki);animation:pulse .7s ease-in-out infinite alternate}
+.turn{transition:transform .16s ease-out}
+.on{opacity:0;transition:opacity .09s}.lit>.on,.lit .on{opacity:1}
+.cap{transition:transform .08s}
+.dn .cap{transform:scale(.93)}
+#colb{width:44px;padding:0;display:grid;place-items:center}#colb i{width:22px;height:22px;border-radius:50%;background:var(--mk);border:2px solid #fff}
+#cols{padding-bottom:14px}#cols p{margin:0 0 8px;font-size:15px}#cols div{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;max-width:520px}
+#cols button{padding:0;height:44px;border:2px solid #6a6f74;font-size:20px;line-height:1}#cols button[aria-pressed=true]{outline:3px solid #fff;outline-offset:0;border-color:#15161a}
+@media(min-width:761px){#zoomb{display:none}#cols div{margin-left:auto}#cols p{text-align:right}}
+@media(max-width:760px){#find.show{display:block}}
+</style>
+<div class="in bar">
+ <div class="row" role="group" aria-label="Simulation speed" id="speeds"><button data-s="1">1×</button><button data-s="2">2×</button><button data-s="4">4×</button></div>
+ <div class="row"><button id="zoomb" aria-pressed="true">Zoom</button><button id="coach" aria-pressed="true">Coach</button><button id="colb" aria-label="Highlight color" aria-expanded="false" aria-controls="cols"><i></i></button><button id="snd" aria-pressed="false">Sound</button></div>
+</div>
+<div class="in" id="cols" hidden><p>Highlight color: <strong id="colname"></strong></p><div id="swatch"></div></div>
+<div id="desk"><svg id="panel" viewBox="0 0 1900 1120" role="group" aria-label="Baler operator panel"></svg></div>
+
+<style>
+.info{background:var(--shop2);padding-block:14px;font-size:16px}
+.info p{margin:0;max-width:76ch}
+.slips{padding-block:34px 44px}
+#slips{display:flex;gap:14px;overflow-x:auto;padding:18px 0 6px}
+.slip{flex:0 0 186px;background:#fbf8ee;color:var(--ink);padding:14px 16px 18px;font-size:14px;line-height:1.45;clip-path:polygon(0 0,100% 0,100% calc(100% - 7px),92% 100%,84% calc(100% - 7px),76% 100%,68% calc(100% - 7px),60% 100%,52% calc(100% - 7px),44% 100%,36% calc(100% - 7px),28% 100%,20% calc(100% - 7px),12% 100%,0 calc(100% - 7px))}
+.slip b{display:block;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}
+.slip em{font-style:normal;color:#a01621;font-weight:600}
+</style>
+<div class="info"><div class="in"><p id="info">Tap a lamp to see what it tells you. Tap the left or right side of a selector to turn it. Tap a pump button to pull it out (run) or push it in (stop). To finish a partial bale, press BALE MADE.</p></div></div>
+<style>
+#llist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:0 34px}
+#llist button{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:0 6px;text-align:left;border:0;border-top:1.5px solid #b9b195;border-radius:0;padding:12px 6px;font-weight:400;line-height:1.35;align-items:start}
+#llist b{font-size:22px;line-height:1.1}#llist strong{display:block;font-size:17px}#llist em{font-style:normal;font-weight:600;color:#a01621;padding-left:8px}#llist .ok em{color:#1c1b17}
+</style>
+<section class="cream" id="lessons"><div class="in">
+ <h2>Lessons</h2>
+ <p>Each lesson sets the baler up, tells you what to do and moves on when you have done it on the panel. What to do is highlighted on the panel; turn Coach off to work without it. They teach this simulator, so where your baler or your site does something differently, do it that way.</p>
+ <div id="llist"></div>
+ <div class="row" style="margin-top:20px;align-items:center"><strong id="lprog"></strong><button id="lreset">Clear progress</button></div>
+</div></section>
+<section class="slips"><div class="in"><h2>Bale tickets</h2><div id="slips"></div></div></section>
+
+<style>
+.cream{background:var(--plate);color:var(--ink);padding-block:44px 52px}
+.cream p{max-width:68ch;margin:10px 0 18px}
+.cream button{border-color:#8b846c}
+.cream button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+#faults{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:0 34px;margin-top:20px}
+#faults button{display:grid;grid-template-columns:44px minmax(0,1fr);text-align:left;border:0;border-top:1.5px solid #b9b195;border-radius:0;padding:11px 8px;font-weight:400;line-height:1.35;align-items:start}
+#faults b{font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums}
+#faults strong{display:block;font-size:16px}
+.grey{background:var(--paint);color:#14161a;padding-block:44px 52px}
+#ref{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:26px 38px;margin-top:20px}
+#ref h3{margin:0 0 6px;font-size:20px}
+#ref dl{margin:0;display:grid;grid-template-columns:minmax(0,118px) minmax(0,1fr);gap:7px 12px;font-size:15px;line-height:1.35}
+#ref dt{font-weight:700}#ref dd{margin:0}
+footer{padding-block:34px 46px}footer p{max-width:72ch;margin:0 0 12px}
+</style>
+<section class="cream"><div class="in">
+ <h2>Break something</h2>
+ <p>Tap a fault to put it in the machine, then run the baler until its code flashes on the display. Tap it again to repair it, and press MASTER START to clear the code. A surprise fault stays hidden so you have to read the display.</p>
+ <div class="row"><button id="mystery">Surprise fault</button><button id="fix">Repair everything</button></div>
+ <div id="faults"></div>
+</div></section>
+<section class="grey"><div class="in"><h2>What the lamps mean</h2><div id="ref"></div></div></section>
+<footer><div class="in">
+ <p><strong>This is a practice model, not your machine’s program.</strong> The layout and labels come from the photo. The interlocks, timings, weights and pressures follow how two-ram balers generally work, so your baler may behave differently. Backing the platen off for an oversize bale comes from Logemann’s two-ram baler patent, US 5,201,266. On the real one, follow its manual and your lockout procedure.</p>
+ <p>A few plates on the real panel are worn away, so these positions are best guesses: COMP. RAM (RET, OFF, ADV), the RET on EJECT RAM, and CONVEYOR (MAN, OFF, AUTO).</p>
+</div></footer>
+
+<script>
+{
+const $=i=>document.getElementById(i),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+/* ---------- data ---------- */
+const LG=[
+ ['COMP RAM','Comp ram',70,[
+  ['c12',0,0,'ADV.','12LS',0,'Limit switch: comp ram is fully advanced.'],
+  ['c13',1,0,'ADV SLDN','13LS',0,'Limit switch: ram has reached the slow-down point at the shear blade.'],
+  ['pt1',2,0,'FULL PRESS','1PT1',0,'Pressure transducer: the comp ram is at the eject point with a bale ready to go out. It stays lit until the bale is clear.'],
+  ['s9',0,1,'ADV.','9SV',1,'Solenoid: comp ram advance, on for the whole forward stroke.'],
+  ['s10',1,1,'ADV.','10SV',1,'Solenoid: second advance valve, on for the full-force part.'],
+  ['s12',2,1,'RET & DA','12SV',1,'Solenoid: retract, and differential (fast) advance.'],
+  ['c11',0,2,'RET.','11LS',1,'Limit switch: comp ram is fully retracted.'],
+  ['s11',1,2,'ADV FF & MBP','11SV',1,'Solenoid: full-force advance and main bypass.']]],
+ ['EJECT RAM','Eject ram',455,[
+  ['r2a',0,0,'ADV.','R2A',0,'Eject ram is fully advanced and the bale is clear.'],
+  ['wir',1,0,'INDEX','R2I',0,'Eject ram is at an index stop, where the strapper ties a wire.'],
+  ['s7',0,1,'ADV.','7SV',1,'Solenoid: eject ram advance.'],
+  ['s8',1,1,'RET.','8SV',1,'Solenoid: eject ram retract.'],
+  ['r2r',0,2,'RET.','R2R',1,'Eject ram is all the way back. The bale gate cannot close until this is lit.']]],
+ ['BALE GATE','Bale gate',720,[
+  ['g19',0,0,'CLOSED','15LS',1,'Limit switch: gate is closed. The comp ram needs this to advance.'],
+  ['s14',1,0,'CLOSE','14SV',0,'Solenoid: gate closing.'],
+  ['g18',0,1,'OPEN','18LS',1,'Limit switch: gate is fully open. The eject ram needs this to push a bale out.'],
+  ['s13',1,1,'OPEN','13SV',1,'Solenoid: gate opening.']]],
+ ['DECOMP.|PLATEN','Decompression platen',985,[
+  ['d1',0,0,'ADV.','17LSA',0,'Limit switch: platen is in against the bale, ready to press.'],
+  ['s15',1,0,'ADV.','15SV',0,'Solenoid: platen moving in.'],
+  ['d0',0,1,'RET.','17LSR',1,'Limit switch: platen is backed off, so the bale is loose enough to eject.'],
+  ['s16',1,1,'RET.','16SV',1,'Solenoid: platen backing off.']]],
+ ['AUX CONTROL','Aux control',1250,[
+  ['s2',0,0,'H. PRESS','2SV',0,'Solenoid: pump 1 loaded at high pressure.'],
+  ['s3',1,0,'L. PRESS','3SV',1,'Solenoid: pump 1 on low pressure for fast moves.'],
+  ['s5',0,1,'H. PRESS','5SV',1,'Solenoid: pump 2 loaded at high pressure.'],
+  ['s4',1,1,'L. PRESS','4SV',1,'Solenoid: pump 2 on low pressure for fast moves.'],
+  ['ovr',0,2,'OVERSIZE','BALE',1,'Full pressure was reached before the ram got home. Back the decompression platen off to make room.'],
+  ['s6',1,2,'DECOMPR.','6SV',1,'Solenoid: bleeds the main cylinder before the ram reverses.']]]];
+const F=[,
+ ['Comp ram diff adv fault','Ram stops in the fast part of the stroke.'],
+ ['Comp ram FF adv fault','Ram will not push past the shear blade at full force.'],
+ ['Comp ram ret fault','Ram sticks on the way back.'],
+ ['Comp ram shearing fault','Material jams at the shear blade. Overfilling the charge box does this too: switch to MAN, retract and hit it again.'],
+ ['Eject ram adv fault','Eject ram starts, then stops pushing.'],
+ ['Eject ram ret fault','Eject ram will not come all the way home.'],
+ ['Eject ram index fault','Ram runs past the stop where a wire should go on.'],
+ ['Eject ram stalled','Bale binds in the exit. Ejecting an oversize bale with the platen in does this too.'],
+ ['Wire strapper fault','Wire does not come home. Repair, then press STR. CYC. START.'],
+ ['Bale gate open fault','Gate hangs up while opening.'],
+ ['Bale gate close fault','Gate hangs up while closing.'],
+ ['Decomp platen adv fault','Platen will not move in.'],
+ ['Decomp platen ret fault','Platen will not back off the bale.'],
+ ['Hyd oil low level','Tank level drops and the pumps trip.'],
+ ['Hyd oil high temp','Oil overheats and the pumps trip.'],
+ ['Hyd high press fault','Relief sticks, pressure spikes and the pumps trip.']];
+const DN=['Low','Med low','Med high','High'],TGT=[1200,1600,2000,2400];
+
+/* ---------- state ---------- */
+const base=()=>({estop:false,key:false,mcr:false,p1:false,p2:false,m1:0,m2:0,mode:0,dens:2,gmode:0,comp:0,ej:0,gate:2,conv:1,dec:1,
+ r:0,e:0,g:0,d:1,be:0,charge:0,pend:0,m:0,k:1,hits:0,jam:false,hit:false,tov:0,made:false,early:false,bl:5,sqd:false,over:false,lvl:155,run:false,stroke:null,go:false,dwell:0,dc:0,
+ strokes:0,wires:0,wt:0,w9:0,hold:false,pk:0,P:0,temp:24,oil:100,fault:0,alarm:false,inj:{},myst:0,n:0,log:[],out:null,bp:0,t:0,tm:{},belt:false});
+const PRE={
+ photo:()=>({...base(),key:true,mcr:true,p1:true,p2:true,m1:1,m2:1,d:.4,e:.01,temp:44}),
+ cold:()=>({...base(),estop:true}),
+ auto:()=>({...base(),key:true,mcr:true,p1:true,p2:true,m1:1,m2:1,mode:2,gmode:2,conv:2,run:true,charge:95,m:655,strokes:4,temp:46})};
+let S=PRE.photo(),speed=1,coachOn=true,sound=false,test=false,why='',mv={c:0,j:0,g:0,d:0,dc:0},note='',noteT=0;
+try{const l=JSON.parse(localStorage.getItem('baler-log')||'null');if(l&&Array.isArray(l.log)){S.log=l.log;S.n=l.n|0}}catch(e){}
+const saveLog=()=>{try{localStorage.setItem('baler-log',JSON.stringify({log:S.log,n:S.n}))}catch(e){}};
+const say=t=>{note=t;noteT=4};
+
+/* ---------- machine ---------- */
+const app=(v,t,s)=>v<t?Math.min(t,v+s):Math.max(t,v-s);
+/* S.bl = bale length along the eject ram: 5 fills the chamber, less once squeezed against the closed gate */
+/* the decompression platen is the chamber's end wall: backed off, it gives the bale more room */
+const RELIEF=3500,squeeze=(l,r=1,d=S.d)=>3000*(S.m/(1400*S.k)*3/(9-6*r+.45*(1-d))*5/l)**3;
+const oversize=()=>S.m>0&&S.bl>4.7&&squeeze(5,1,1)>RELIEF*1.03;
+const press=r=>S.m<=0?350:Math.max(350,squeeze(S.bl,r));
+const wiresFor=()=>Math.max(1,Math.floor(S.bl+.3)),wireAt=k=>(5.9+(S.bl<1?S.bl/2:k+.5)-S.bl)/6.5;
+const halt=()=>{S.run=false;S.stroke=null;S.dwell=0};
+function fail(n){if(S.fault!==n){S.fault=n;S.alarm=true;clack(.3)}halt();if(n>13)S.p1=S.p2=false}
+let touched={};
+function stall(n,dt,lim=3){touched[n]=1;S.tm[n]=(S.tm[n]||0)+dt;if(S.tm[n]>lim&&S.fault!==n)fail(n)}
+function seq(dt){
+ if(S.m>0&&(S.be>0||S.made&&S.go)){
+  if(S.r<.9)return[1,0,0,0];
+  if(S.d>0&&S.be===0)return[0,0,0,-1];
+  if(S.g<1)return[0,0,S.gmode===2?1:0,0];
+  return[0,1,0,0]}
+ if(S.e>.012||mv.j<0&&S.e>0)return[0,-1,0,0];
+ if(S.g>0)return[0,0,S.gmode===2?-1:0,0];
+ if(S.d<1)return[0,0,0,1];
+ if(S.stroke==='adv'){
+  if(S.r>=1||S.over&&S.hit){S.dwell+=dt;if(S.dwell>(S.made?.9:.45)){S.dwell=0;
+    if(S.made){S.stroke=null;if((S.mode===2||S.early)&&!S.over)S.go=true;else S.run=false}else S.stroke='ret'}}
+  return[1,0,0,0]}
+ if(S.made){if((S.mode===2||S.early)&&!S.over)S.go=true;else S.run=false;return[0,0,0,0]}
+ /* partial bale called: one last stroke with whatever is in the box, then eject */
+ if(S.early&&S.m+S.charge>0){S.stroke='adv';return[1,0,0,0]}
+ if(S.r>0)return[-1,0,0,0];
+ S.stroke=null;
+ if(S.mode===2){if(S.charge>=S.lvl-6)S.stroke='adv'}else S.run=false;
+ return[0,0,0,0]}
+const thick=()=>clamp(S.m/345*5/S.bl,.5,3),tall=()=>3*Math.min(1,S.m/240*5/S.bl+.12);
+function baleOut(){
+ S.log.unshift({n:++S.n,lb:Math.round(S.m),w:S.wires,psi:Math.round(S.pk/10)*10,s:S.strokes,d:DN[S.dens],
+  t:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),p:S.mode===2,part:S.bl<4.7||S.pk<TGT[S.dens]*.97});
+ S.log.length=Math.min(S.log.length,24);S.out={y:0,w:S.wires,dd:thick(),h:tall(),l:S.bl};
+ Object.assign(S,{m:0,be:0,bl:5,sqd:false,wires:0,made:false,early:false,go:false,k:1,over:false,strokes:0,pk:0,hold:false});saveLog();slips()}
+function tick(dt){
+ const i=S.inj;S.t+=dt;touched={};why='';
+ if(!S.key||S.estop)S.mcr=false;
+ if(!S.mcr){S.p1=S.p2=false;halt();S.wt=0}
+ S.m1=app(S.m1,S.p1?1:0,dt*.9);S.m2=app(S.m2,S.p2?1:0,dt*.9);
+ const fl=(S.m1+S.m2)/2,hyd=fl>.3;
+ S.oil=app(S.oil,i[14]?20:100,dt*22);S.temp=app(S.temp,i[15]?84:hyd?46:24,dt*(i[15]||S.temp>50?7:.5));
+ if(S.oil<40)fail(14);if(S.temp>70)fail(15);
+ S.belt=S.mcr&&(S.conv===0||S.conv===2&&S.charge<S.lvl&&S.r<.06&&!S.made&&!S.early&&!(S.be>0));
+ if(S.belt){S.bp+=dt;const q=dt*55*(.8+.4*Math.random());if(S.r<.06)S.charge=Math.min(420,S.charge+q);else S.pend=Math.min(300,S.pend+q)}
+ if(S.r<.06&&S.pend){S.charge=Math.min(420,S.charge+S.pend);S.pend=0}
+ /* eject ram home = stopped on its RET. R2R switch, not just close to it */
+ const home=S.e<=0||S.e<=.012&&mv.j>=0;
+ let c=0,j=0,g=0,d=0;
+ if(S.mode===0){c=S.comp-1;j=S.ej-1}else if(S.run)[c,j,g,d]=seq(dt);
+ if(S.gmode===0)g=1-S.gate;if(S.dec!==1)d=S.dec-1;
+ if(c<0&&S.r<=0)c=0;if(j<0&&(S.e<=0||S.e<=.012&&mv.j>=0)||j>0&&S.e>=1)j=0;
+ if(g<0&&S.g<=0||g>0&&S.g>=1)g=0;if(d<0&&S.d<=0||d>0&&S.d>=1)d=0;
+ if(c||j||g||d){
+  if(!S.mcr){why='No control power, so nothing can move.';c=j=g=d=0}
+  else if(!hyd){why=S.p1||S.p2?'':'The pumps are off, so nothing can move.';c=j=g=d=0}}
+ if(j&&S.wt>0)j=0;
+ if(c&&!home){if(c>0&&S.r<1||c<0)why='Comp ram is locked out until the eject ram is fully back.';c=0}
+ if(c&&S.be>0){if(c<0||S.r<1)why='Comp ram is locked out: a bale is part way out.';c=0}
+ if(c>0&&S.r<1&&S.g>.02){why='Comp ram will not advance until the bale gate is closed.';c=0}
+ if(j>0&&S.g>0&&S.g<1){if(!g)why='Eject ram waits until the bale gate is fully open or fully closed.';j=0}
+ if(j>0&&(S.r<.9||S.r<1&&c>0&&!S.over)){why='Eject ram will not advance until the comp ram is fully forward.';j=0}
+ if(g<0&&(!home||S.be>0)){why=why||(home?'Bale gate will not close: a bale is part way out.':'Bale gate will not close until the eject ram is all the way back.');g=0}
+ let P=hyd?40:0;mv={c,j,g,d,dc:0,shear:0};
+ /* comp ram */
+ if(c>0){
+  if(S.r<.73){
+   if(i[1]&&S.r>.3){P=600;stall(1,dt)}
+   else{S.r=Math.min(.73,S.r+.36*fl*dt);P=350+S.charge*.8}
+  }else if(S.r<.8){
+   mv.shear=1;
+   if(S.charge>250+70*S.hits||i[4]){P=RELIEF;S.jam=true;stall(4,dt,2.5)}
+   else{S.r+=.12*fl*dt;P=S.charge>5?900+S.charge*5:400;
+    if(S.r>=.8){if(S.charge>5){S.strokes++;if(S.bl<5){S.bl=5;S.pk=0;S.sqd=S.made=false}}S.m+=S.charge;S.charge=0;S.lvl=130+Math.random()*45;S.hits=0;S.jam=false}}
+  }else if(S.r<1){
+   if(i[2]){P=450;stall(2,dt)}
+   else if(i[16]&&S.r>.88){P=5000;if(S.P>4500)fail(16)}
+   else{const nr=Math.min(1,S.r+.2*fl*dt*(1-Math.min(S.P,RELIEF)/5200)),pn=press(nr);
+    if(pn>RELIEF){P=RELIEF;S.tov+=dt;if(S.tov>1&&!S.hit){S.over=S.made=S.hit=true;S.k+=.035}}
+    else{S.r=nr;P=Math.min(pn,TGT[S.dens]);S.tov=0}}
+  }else{const pr=press(1);P=Math.min(pr,TGT[S.dens]);S.over=false;S.pk=Math.max(S.pk,P);if(S.m>0&&(pr>=TGT[S.dens]||S.early))S.made=true}
+  if(S.P>800)S.dc=.5
+ }else if(c<0){
+  if(S.dc>0){S.dc-=dt;mv.dc=1;P=250}
+  else if(i[3]&&S.r<.6){P=900;stall(3,dt)}
+  else{S.r=Math.max(0,S.r-.42*fl*dt);P=450;if(S.r<.6&&S.jam){S.hits++;S.jam=false}if(S.r<.7){S.hit=false;S.tov=0}}}
+ /* eject ram */
+ if(j>0){
+  const rear=S.be>0?S.be:(5-S.bl)/6.5,shut=S.g<=0,nw=wiresFor();
+  if(S.m<=0){S.e=Math.min(shut?.74:1,S.e+.3*fl*dt);P=400}
+  else if(S.e<rear-.001){S.e=Math.min(rear,S.e+.3*fl*dt);P=400}
+  else if(shut&&i[5]&&S.e>.12){P=500;stall(5,dt)}
+  else if(shut){ /* gate closed: squeeze the bale against it, up to the density setting */
+   const t=TGT[S.dens],nl=5-6.5*(rear+.17*fl*dt*(1-S.P/5200)),pn=squeeze(nl);
+   if(nl<.5||pn>=t){P=nl<.5?Math.min(t,Math.max(400,pn)):t;mv.sq=2;S.sqd=S.made=true}
+   else{S.bl=nl;S.e=(5-nl)/6.5;P=Math.max(400,pn);mv.sq=1}
+   S.pk=Math.max(S.pk,P)}
+  else if(S.wires<nw&&S.e>=wireAt(S.wires)&&!i[7]){P=600;mv.j=0;if(S.mode&&!S.hold)S.wt=2.4;else why='';mv.idx=1}
+  else if((S.over||S.d>.5&&oversize()||i[8]&&S.e>.4)&&S.e>.03){P=3500;stall(8,dt)}
+  else if(i[5]&&S.e>.12){P=500;stall(5,dt)}
+  else{S.e=Math.min(1,S.e+.17*fl*dt);S.be=S.e;P=S.d>.5?2300:1150;
+   if(i[7]&&S.wires<nw&&S.e>wireAt(S.wires)+.04)fail(7);
+   if(S.e>=1)baleOut()}
+ }else if(j<0){
+  if(i[6]&&S.e<.5){P=900;stall(6,dt)}else{S.e=Math.max(0,S.e-.34*fl*dt);P=500}}
+ if(S.wt>0){mv.wire=1;P=Math.max(P,600);
+  if(i[9]){S.w9+=dt;if(S.w9>4){S.wt=S.w9=0;S.hold=true;fail(9)}}
+  else if((S.wt-=dt)<=0){S.wt=0;S.wires++;clack(.2)}}
+ if(g>0){if(i[10]&&S.g>.3){P=900;stall(10,dt)}else{S.g=Math.min(1,S.g+.55*fl*dt);P=Math.max(P,700)}}
+ if(g<0){if(i[11]&&S.g<.6){P=900;stall(11,dt)}else{S.g=Math.max(0,S.g-.55*fl*dt);P=Math.max(P,700)}}
+ if(d>0){if(i[12]){P=900;stall(12,dt)}else{S.d=Math.min(1,S.d+1.1*fl*dt);P=Math.max(P,600)}}
+ if(d<0){if(i[13]){P=900;stall(13,dt)}else{S.d=Math.max(0,S.d-1.1*fl*dt);P=Math.max(P,600)}}
+ for(const k in S.tm)if(!touched[k])delete S.tm[k];
+ S.P+=(P-S.P)*Math.min(1,dt*(P>S.P?7:9));
+ if(S.out){if(S.e<.6)S.out.y+=dt*2.2;if(S.out.y>9)S.out=null}
+ if(noteT>0)noteT-=dt}
+
+/* ---------- coach ---------- */
+const filling=()=>`Let the charge box fill: ${Math.round(S.charge/5)*5} of about ${Math.round(S.lvl/5)*5} lb.`;
+function guide(){
+ const code=n=>String(n).padStart(2,'0');let now,nx='',t='';
+ const hyd=S.m1+S.m2>.6;
+ if(S.estop)now='Emergency stop is in. Everything is dead.';
+ else if(!S.key)now='Control power is off.';
+ else if(S.fault)now=`Code ${code(S.fault)}: ${F[S.fault][0].toLowerCase().replace('hyd','hydraulic').replace(' ff ',' full-force ').replace(' adv',' advance').replace(' ret ',' retract ').replace('diff','differential')}`;
+ else if(!S.mcr)now='Key is on, waiting for master start.';
+ else if(mv.wire)now=`Strapper tying wire ${S.wires+1} of ${wiresFor()}`;
+ else if(mv.idx)now=`Eject ram stopped for wire ${S.wires+1} of ${wiresFor()}`;
+ else if(mv.dc)now='Bleeding off the main cylinder';
+ else if(mv.c>0&&S.r<.73)now='Comp ram advancing fast';
+ else if(mv.c>0&&mv.shear)now=S.jam?'Jammed at the shear blade':'Shearing at the blade';
+ else if(mv.c>0&&S.r<1)now=S.over?'Oversize: ram stopped short of home':'Pressing at full force';
+ else if(mv.c<0)now='Comp ram retracting';
+ else if(mv.sq===2)now='Bale squeezed, eject ram holding pressure';
+ else if(mv.sq)now='Eject ram squeezing the bale against the gate';
+ else if(mv.j>0)now=S.m>0?'Eject ram pushing the bale out':'Eject ram advancing';
+ else if(mv.j<0)now='Eject ram retracting';
+ else if(mv.g)now='Bale gate '+(mv.g>0?'opening':'closing');
+ else if(mv.d)now='Decomp platen '+(mv.d>0?'moving in':'backing off');
+ else if(S.over)now='Oversize bale in the chamber';
+ else if(S.made)now=S.bl<4.7||S.early&&S.pk<TGT[S.dens]*.97?'Partial bale ready':'Bale made';
+ else if(S.early)now='Partial bale called';
+ else if(S.belt)now='Conveyor feeding the charge box';
+ else if(hyd)now='Pumps running, nothing moving.';
+ else now='Control power on, pumps stopped.';
+ const go=()=>{
+  if(S.estop)return['Pull the EMERGENCY STOP back out.','estop'];
+  if(!S.key)return['Turn the CONTROL key to ON.','key'];
+  if(S.fault&&S.inj[S.fault])return[S.myst&&!S.alarm?`Look up code ${code(S.fault)} in the diagnostic guide, then tap Repair everything, below the panel.`:S.alarm?'Press SILENCE ALARM.':'The cause is still in the machine. Tap Repair everything, below the panel.',S.alarm?'silence':'fix'];
+  if(S.fault===4&&S.jam)return S.mode?['Turn BALER MODE to MAN so you can work the ram.','mode']:['Turn COMP. RAM to RET, let it back off, then ADV to hit the jam again.','comp'];
+  if(S.fault===8&&S.over)return S.mode?['Turn BALER MODE to MAN.','mode']:S.e>.02?['Turn EJECT RAM to RET.','ej']:['Press MASTER START to clear the code.','master'];
+  if(S.fault)return['Press MASTER START to clear the code.','master'];
+  if(!S.mcr)return['Press MASTER START.','master'];
+  if(!S.p1)return['Pull HYD PUMP 1M to start it.','p1'];
+  if(!S.p2)return['Pull HYD PUMP 2M to start it.','p2'];
+  if(S.mode){
+   if(S.dec!==1)return['Turn DECOMP. PLATEN to NORM so the cycle can use it.','dec'];
+   if(S.over)return['Turn BALER MODE to MAN so you can make room for this bale.','mode'];
+   if(S.gmode===1)return['Turn the BALE GATE mode to AUTO.','gmode'];
+   if(S.gmode===0){if(S.run&&S.go&&S.r>=.9&&S.d<.02&&S.g<.98)return['Turn BALE GATE to OPEN, or put its mode in AUTO.','gate'];
+    if(S.run&&S.m<=0&&S.e<.02&&S.g>.02&&S.gate!==2)return['Turn BALE GATE to CLOSE.','gate'];
+    if(!S.run)return['Turn the BALE GATE mode to AUTO to let the cycle work the gate.','gmode']}
+   if(S.hold&&S.be>0)return['Press STR. CYC. START to tie the wire.','strStart'];
+   if(S.early)return S.run?['The cycle will press, eject and tie this partial bale.','']:['Press BALE MADE to finish the partial bale.','baleMade'];
+   if(S.mode===1&&S.made&&!S.run)return['Press BALE MADE to eject and tie it.','baleMade'];
+   if(S.conv!==2&&!S.made)return['Turn CONVEYOR to AUTO so it stops when the box is full.','conv'];
+   if(S.mode===2)return S.run?['','']:['Press COMPRESSION RAM START to start the automatic cycle.','compStart'];
+   return S.run?['','']:S.charge>=120?['Press COMPRESSION RAM START for one stroke.','compStart']:[filling(),'']}
+  if(S.gmode!==0)return['Turn the BALE GATE mode to MAN to use the OPEN and CLOSE switch.','gmode'];
+  if(S.be>0||(S.made||S.early)&&!S.over&&(S.m>0||S.charge>5)){
+   if(S.r<.9&&S.e>.012)return S.ej===0?['','']:['Turn EJECT RAM to RET.','ej'];
+   if(S.r<.9)return S.g>.02?['Turn BALE GATE to CLOSE.','gate']:['Turn COMP. RAM to ADV and leave it forward.','comp'];
+   if(S.be===0&&S.g<=0&&!S.sqd&&S.m<1000)return S.ej===2?['','']:['Turn EJECT RAM to ADV to squeeze the part bale against the closed gate.','ej'];
+   if(S.d>0&&(S.be===0||oversize()))return S.dec===0?['','']:['Turn DECOMP. PLATEN to RET to loosen the bale.','dec'];
+   if(S.g<1)return S.gate===0?['','']:['Turn BALE GATE to OPEN.','gate'];
+   if(mv.wire)return['',''];
+   if(mv.idx)return['Press STR. CYC. START to tie the wire.','strStart'];
+   return S.ej===2?['','']:['Turn EJECT RAM to ADV.','ej']}
+  if(S.e>.012)return S.ej===0?['','']:['Turn EJECT RAM to RET.','ej'];
+  if(S.over&&S.g<=.02)return S.d>0?S.dec===0?['','']:['Turn DECOMP. PLATEN to RET to make room for the oversize bale.','dec']:S.comp===2?['','']:['Turn COMP. RAM to ADV to push it home.','comp'];
+  if(S.g>.02)return S.gate===2?['','']:['Turn BALE GATE to CLOSE.','gate'];
+  if(S.d<1)return S.dec===2?['','']:['Turn DECOMP. PLATEN to ADV to bring it in.','dec'];
+  if(S.dec!==1)return['Put DECOMP. PLATEN back to NORM.','dec'];
+  if(S.r>=1)return['Turn COMP. RAM to RET for another load.','comp'];
+  if(S.r>0)return['',''];
+  if(S.charge<120)return S.conv===1?['Turn CONVEYOR to AUTO to fill the charge box.','conv']:[filling(),''];
+  return S.comp===2?['','']:['Turn COMP. RAM to ADV.','comp']};
+ [nx,t]=go();let watch=0;
+ if(!nx&&!S.mode){const l=watchLamp();if(l){nx=`Wait for ${NM[l]}.`;t=l;watch=1}else if(mv.wire)nx='Wait for the wire to go on.'}
+ return{now,nx,t,watch}}
+
+/* ---------- panel drawing ---------- */
+const el=$('panel');
+const T=(x,y,t,s=20,x2='')=>`<text x="${x}" y="${y}" font-size="${s}" ${x2}>${t.replace('&','&amp;')}</text>`;
+const plate=(x,y,w,h,f='url(#pl)')=>`<rect x="${x+3}" y="${y+4}" width="${w}" height="${h}" fill="#3d4247" opacity=".55"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="${f}" stroke="#9c957d" stroke-width="1"/>`;
+const hex=(x,y,r)=>`<polygon points="${[0,1,2,3,4,5].map(k=>{const a=k*Math.PI/3+.2;return(x+r*Math.cos(a)).toFixed(1)+','+(y+r*Math.sin(a)).toFixed(1)}).join(' ')}" fill="url(#nut)" stroke="#5a5f64"/>`;
+const rings=(x,y,rs,c)=>rs.map(r=>`<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${c}" stroke-width="1.6"/>`).join('');
+function lamp([id,cx,cy,a,b,am,d],x0){const x=x0+cx*115,y=76+cy*112,X=x+56,Y=y+74;
+ return`<g class="c lamp" data-l="${id}" tabindex="0" role="img" aria-label="${a} ${b} lamp">${plate(x,y,112,109)}${T(X,y+19,a,18,'data-w="102"')}${T(X,y+37,b,17)}
+ <ellipse cx="${X+9}" cy="${Y+9}" rx="33" ry="29" fill="#2c2f33" opacity=".35"/>${hex(X,Y,32)}<circle cx="${X}" cy="${Y}" r="26" fill="#454a4f"/>
+ <circle cx="${X}" cy="${Y}" r="23" fill="url(#${am?'amOff':'clOff'})"/>${rings(X,Y,[6,11,16],am?'#c98a2f66':'#d5dade55')}
+ <g class="on"><circle cx="${X}" cy="${Y}" r="50" fill="url(#${am?'amGlow':'clGlow'})"/><circle cx="${X}" cy="${Y}" r="23" fill="url(#${am?'amOn':'clOn'})"/>${rings(X,Y,[6,11,16],am?'#ff8a1f':'#fff')}</g>
+ <rect class="ring" x="${x}" y="${y}" width="112" height="109" rx="4"/></g>`}
+const CX=c=>165+c*200,RY=[500,700,900];
+const wrap=(id,c,r,lab,body,role='button')=>{const x=CX(c),y=RY[r];return`<g class="c" data-c="${id}" tabindex="0" role="${role}" aria-label="${lab}">${body(x,y,x,y+122)}<rect class="ring" x="${x-86}" y="${y}" width="172" height="186" rx="5"/></g>`};
+const bez=(X,Y)=>`<ellipse cx="${X+9}" cy="${Y+11}" rx="57" ry="54" fill="#2c2f33" opacity=".35"/>${hex(X,Y,57)}<circle cx="${X}" cy="${Y}" r="50" fill="url(#bez)" stroke="#4e5358"/>`;
+const pb=(id,c,r,l1,l2,green,extra)=>wrap(id,c,r,l1+' '+l2,(x,y,X,Y)=>`${plate(x-86,y,172,186)}${T(x,y+27,l1,21,'data-w="156"')}${T(x,y+51,l2,21,'data-w="156"')}${extra?extra(x,y):''}${bez(X,Y)}
+ <g class="cap" style="transform-origin:${X}px ${Y}px">${green?`<circle cx="${X}" cy="${Y}" r="42" fill="url(#gnOff)" stroke="#0a1c10"/>${rings(X,Y,[8,15,22,29],'#3f7a4e88')}<g class="on"><circle cx="${X}" cy="${Y}" r="74" fill="url(#gnGlow)"/><circle cx="${X}" cy="${Y}" r="42" fill="url(#gnOn)"/>${rings(X,Y,[8,15,22,29],'#d9ffd4')}</g>`
+ :`<circle cx="${X}" cy="${Y}" r="40" fill="#25272a" stroke="#0d0e0f" stroke-width="2"/>${[31,24,17,10].map(q=>`<polygon points="${[0,1,2,3,4,5,6,7].map(k=>{const a=(k+.5)*Math.PI/4;return(X+q*Math.cos(a)).toFixed(1)+','+(Y+q*Math.sin(a)).toFixed(1)}).join(' ')}" fill="none" stroke="#565a5e" stroke-width="2"/>`).join('')}`}</g>`);
+const SEL={};
+const sel=(id,c,r,title,pos,kind=0,worn=0)=>{const ang=pos.length===4?[-60,-20,20,60]:[-45,0,45];SEL[id]={ang,pos,x:CX(c),y:RY[r]+122,title};
+ return wrap(id,c,r,title,(x,y,X,Y)=>`${plate(x-86,y,172,186)}${T(x,y+23,title,20,'data-w="156"')}
+ ${pos.length===4?T(x-62,y+79,'LOW',16)+T(x-32,y+45,'MED',16)+T(x-32,y+60,'LOW',16)+T(x+32,y+45,'MED',16)+T(x+32,y+60,'HIGH',16)+T(x+62,y+79,'HIGH',16)
+ :T(x-55,y+66,pos[0],17.5,'data-w="54"')+T(x,y+(id==='mode'?46:48),pos[1],18)+T(x+55,y+66,pos[2],17.5,'data-w="54"')}
+ ${id==='dec'?`<path d="M${x+91} ${y+150}l-22 6l-6 36l28 2z" fill="#868e96"/>`:''}${worn?`<path d="M${x-84} ${y+92}q22 -26 40 -20q-26 10 -34 44zM${x+84} ${y+96}l-16 -16l15 -6zM${x-86} ${y+186}l0 -42q8 28 30 42zM${x+86} ${y+186}l0 -30q-6 20 -26 30z" fill="#1d1d1c"/>`:''}
+ ${bez(X,Y)}<g class="turn" data-t="${id}" style="transform-origin:${X}px ${Y}px">${
+ kind===2?`<path d="M${X-13} ${Y+20}L${X-9} ${Y+92}q9 12 18 0L${X+13} ${Y+20}z" fill="url(#lev)" stroke="#4d5257"/><circle cx="${X}" cy="${Y}" r="46" fill="url(#dome)" stroke="#5a5f64"/><path d="M${X} ${Y-40}l7 13h-14z" fill="#24272a"/>`
+ :`<circle cx="${X}" cy="${Y}" r="43" fill="#232527" stroke="#0c0d0e" stroke-width="2"/><rect x="${X-14}" y="${Y-41}" width="28" height="${kind?118:82}" rx="5" fill="#35383b" stroke="#111"/><rect x="${X-7}" y="${Y-38}" width="14" height="50" rx="2" fill="#f2f0e8"/>`}</g>`,'slider')};
+const pump=(id,c,n)=>wrap(id,c,0,'Hydraulic pump '+n,(x,y,X,Y)=>`${plate(x-86,y,172,186)}${T(x,y+24,'HYD PUMP '+n,21)}${T(x-56,y+48,'PULL',16,'data-w="48"')}${T(x-56,y+65,'START',16,'data-w="48"')}${T(x+56,y+48,'PUSH',16,'data-w="48"')}${T(x+56,y+65,'STOP',16,'data-w="48"')}
+ <g class="turn cap" data-pp="${id}" style="transform-origin:${X}px ${Y}px"><ellipse cx="${X+11}" cy="${Y+13}" rx="58" ry="55" fill="#24272a" opacity=".45"/><circle cx="${X}" cy="${Y}" r="56" fill="url(#ring)" stroke="#555b60" stroke-width="2"/><circle cx="${X}" cy="${Y}" r="29" fill="#4a0c12" stroke="#2d0509" stroke-width="3"/>${rings(X,Y,[8,14,20],'#9a2a3566')}
+ <g class="on"><circle cx="${X}" cy="${Y}" r="56" fill="url(#rdGlow)"/><circle cx="${X}" cy="${Y}" r="28" fill="url(#rdOn)"/>${rings(X,Y,[8,14,20],'#ffd5d8')}</g></g>`);
+const grad=(id,...s)=>`<radialGradient id="${id}" cx=".42" cy=".36" r=".72">${s.map(([o,c,a=1])=>`<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</radialGradient>`;
+const glow=(id,c)=>`<radialGradient id="${id}"><stop offset=".35" stop-color="${c}" stop-opacity=".75"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`;
+const lin=(id,a,b,x2=0,y2=1)=>`<linearGradient id="${id}" x2="${x2}" y2="${y2}"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+let sd=7;const rnd=()=>(sd=sd*16807%2147483647)/2147483647;
+const chips=()=>{let s='';for(let k=0;k<70;k++){const x=rnd()<.5?rnd()*60+(rnd()<.5?8:1830):rnd()*1880,y=x>70&&x<1830?1090+rnd()*26:300+rnd()*800,w=3+rnd()*13;s+=`<path d="M${x.toFixed(0)} ${y.toFixed(0)}l${w.toFixed(0)} ${(rnd()*6-3).toFixed(0)}l${(rnd()*5).toFixed(0)} ${(3+rnd()*7).toFixed(0)}l${(-w).toFixed(0)} ${(rnd()*4).toFixed(0)}z"/>`}
+ let l='';for(let k=0;k<26;k++){const x=rnd()*1850,y=430+rnd()*670;l+=`M${x.toFixed(0)} ${y.toFixed(0)}l${(rnd()*90-45).toFixed(0)} ${(rnd()*36-18).toFixed(0)}`}
+ return`<clipPath id="pc"><rect width="1894" height="1114" rx="20"/></clipPath><g clip-path="url(#pc)"><g fill="#4c4844" opacity=".75">${s}</g><path d="${l}" stroke="#5d646b" stroke-width="1.3" fill="none" opacity=".55"/><path d="M1010 1120q20 -120 90 -170q70 60 180 90q20 60 40 80zM0 1120v-230q60 40 70 110q30 40 10 120z" fill="#b9bcbe" opacity=".5"/></g>`};
+const hole=(x,y)=>`<circle cx="${x}" cy="${y}" r="52" fill="#4b3a35"/><circle cx="${x}" cy="${y}" r="47" fill="#121314"/><path d="M${x-40} ${y+16}q30 -44 44 -8t34 -10M${x-34} ${y+28}q34 -40 62 -6" stroke="#6b2f33" stroke-width="7" fill="none"/>`;
+const SEG={a:'6,0 44,0 38,8 12,8',b:'46,3 46,42 38,38 38,10',c:'46,48 46,87 38,80 38,52',d:'6,90 44,90 38,82 12,82',e:'4,48 4,87 12,80 12,52',f:'4,3 4,42 12,38 12,10',g:'8,45 14,40 36,40 42,45 36,50 14,50'};
+const DIG=['abcdef','bc','abged','abgcd','fgbc','afgcd','afgedc','abc','abcdefg','abcdfg'];
+const digit=(k,x)=>`<g transform="translate(${x} 530) skewX(-5)" data-d="${k}">${Object.entries(SEG).map(([s,p])=>`<polygon points="${p}" data-s="${s}" fill="#3a0a10"/>`).join('')}</g>`;
+const gx=1690,gy=232,GA=v=>-54+v/5000*108;
+const gauge=()=>{let s='';for(let v=0;v<=5000;v+=200){const a=(GA(v)-90)*Math.PI/180,m=v%1000===0,r=m?100:106;s+=`M${(gx+r*Math.cos(a)).toFixed(1)} ${(gy+r*Math.sin(a)).toFixed(1)}L${(gx+114*Math.cos(a)).toFixed(1)} ${(gy+114*Math.sin(a)).toFixed(1)}`}
+ return`<g class="c" data-l="gau" tabindex="0" role="img" aria-label="Main hydraulic pressure gauge">${plate(gx-85,14,170,54)}${T(gx,38,'MAIN HYD',21)}${T(gx,59,'PRESS',19)}
+ <rect x="${gx-146}" y="80" width="300" height="236" rx="7" fill="#2c2f33" opacity=".4"/><rect x="${gx-152}" y="72" width="304" height="236" rx="7" fill="#1d2126"/><rect x="${gx-145}" y="79" width="290" height="152" rx="3" fill="#e4e3dc" stroke="#8f959a" stroke-width="5"/>
+ <path d="${s}" stroke="#2c2c2a" stroke-width="2.4"/>${[0,1000,2000,3000,4000,5000].map(v=>{const a=(GA(v)-90)*Math.PI/180;return T((gx+130*Math.cos(a)).toFixed(0),(gy+127*Math.sin(a)+6).toFixed(0),''+v,16)}).join('')}${T(gx,188,'P.S.I.',16)}
+ <g id="ndl" style="transform-origin:${gx}px ${gy}px"><path d="M${gx-2.5} ${gy-4}L${gx-1} ${gy-113}h2L${gx+2.5} ${gy-4}z" fill="#23262a"/></g><rect x="${gx-152}" y="231" width="304" height="77" rx="7" fill="#20252b"/><circle cx="${gx}" cy="262" r="7" fill="#363c43"/>
+ <path d="M${gx-140} 84h120l-60 142h-60z" fill="#fff" opacity=".16"/><rect class="ring" x="${gx-152}" y="72" width="304" height="236" rx="8"/></g>`};
+el.innerHTML=`<defs>${lin('paint','#99a1aa','#7f878f')}${lin('pl','#efe9d5','#ddd5ba')}${lin('nut','#eceff0','#83898e',1,1)}${lin('bez','#f3f5f6','#777d82',.7,1)}${lin('ring','#f0f2f3','#8b9196',.7,1)}${lin('lev','#e9ecee','#74797e',1,0)}
+${grad('dome',[0,'#f4f7f8'],[.6,'#8c949a'],[1,'#565c61'])}${grad('amOff',[0,'#b06f1c'],[.55,'#6d3d0d'],[1,'#341b06'])}${grad('amOn',[0,'#fff3a6'],[.35,'#ffc02e'],[.75,'#ff5a1c'],[1,'#d92b12'])}
+${grad('clOff',[0,'#a9afb4'],[.5,'#5e6469'],[1,'#2c3034'])}${grad('clOn',[0,'#fff'],[.6,'#fff6d2'],[1,'#e8c777'])}${grad('gnOff',[0,'#1f5a33'],[.6,'#0d3a1e'],[1,'#061c0e'])}${grad('gnOn',[0,'#e6ffd9'],[.4,'#5fe06a'],[1,'#0e8a38'])}
+${grad('rdOn',[0,'#fff'],[.45,'#ff8a96'],[1,'#ea1436'])}${grad('mush',[0,'#f0656c'],[.45,'#c21826'],[1,'#6c0a13'])}${glow('amGlow','#ff5a1c')}${glow('clGlow','#fff2c4')}${glow('gnGlow','#4be05f')}${glow('rdGlow','#ff3750')}</defs>
+<rect x="6" y="10" width="1890" height="1112" rx="22" fill="#0e0f11" opacity=".6"/><rect width="1894" height="1114" rx="20" fill="url(#paint)"/><path d="M20 3h1854" stroke="#c6ccd2" stroke-width="4"/>${chips()}
+${LG.map(([h,,x,ls])=>{const w=h==='COMP RAM'?342:227,m=x+w/2,p=h.split('|');return plate(m-84,14,168,54)+(p[1]?T(m,37,p[0],20)+T(m,58,p[1],20):T(m,50,h,26,'data-w="152"'))+ls.map(l=>lamp(l,x)).join('')}).join('')}
+<g><rect x="765" y="312" width="138" height="104" rx="3" fill="#b08a3c"/><rect x="769" y="316" width="130" height="68" fill="#f3efe6"/><rect x="769" y="316" width="33" height="68" fill="#cf2133"/><rect x="866" y="316" width="33" height="68" fill="#cf2133"/><path d="M834 322l5 9 7-3-2 15 8-7 2 5 9-1-4 8 4 3-14 10 1 6-14-2 1 13h-6l1-13-14 2 1-6-14-10 4-3-4-8 9 1 2-5 8 7-2-15 7 3z" fill="#cf2133"/><rect x="769" y="386" width="130" height="26" fill="#22211e"/><text x="834" y="406" font-size="21" letter-spacing="3" style="fill:#e9d9a4">CANADA</text></g>
+<g><circle cx="834" cy="456" r="31" fill="#f1e6b8" stroke="#c9b978"/><path d="M816 450q6 -9 12 0M840 450q6 -9 12 0M814 460q20 18 40 0" fill="none" stroke="#5d4c20" stroke-width="3.4" stroke-linecap="round"/><path d="M828 469q6 18 14 -1z" fill="#c9a0d8"/></g>
+${gauge()}
+<g><path d="M1540 334l300 -4l14 22l-4 108l-300 6l-14 -10z" fill="#c4202b"/><path d="M1540 334l50 0l-16 14l20 18l-46 10zM1786 462l64 -44l0 42zM1690 334l12 20l-8 22l-10 -20z" fill="#7f8389" opacity=".6"/><text x="1694" y="388" font-size="52" letter-spacing="4" style="fill:#e9d8d0;font-weight:700">WARNING</text><text x="1694" y="418" font-size="22" letter-spacing="1" style="fill:#e9d8d0">DISCONNECT POWER</text><text x="1694" y="442" font-size="22" letter-spacing="1" style="fill:#e9d8d0">BEFORE WORKING WITHIN</text></g>
+${wrap('estop',0,0,'Emergency stop',(x,y,X,Y)=>`${plate(x-86,y,172,186,'#a8202b')}<text x="${x}" y="${y+28}" font-size="20" data-w="152" style="fill:#4f0a10">EMERGENCY STOP</text>${bez(X,Y)}<g class="turn" id="mush" style="transform-origin:${X}px ${Y}px"><ellipse cx="${X+13}" cy="${Y+15}" rx="68" ry="64" fill="#24090c" opacity=".5"/><circle cx="${X}" cy="${Y-4}" r="68" fill="url(#mush)" stroke="#5c0810" stroke-width="2"/><path d="M${X-44} ${Y-26}q16 -30 52 -30" stroke="#ff9ea4" stroke-width="7" stroke-linecap="round" fill="none" opacity=".7"/></g>`)}
+${wrap('key',1,0,'Control key switch',(x,y,X,Y)=>`${plate(x-86,y,172,186)}${T(x,y+27,'CONTROL',22)}${T(x-56,y+64,'OFF',19)}${T(x+56,y+64,'ON',19)}${bez(X,Y)}<g class="turn" id="keyg" style="transform-origin:${X}px ${Y}px"><circle cx="${X}" cy="${Y}" r="30" fill="url(#dome)" stroke="#5a5f64"/><rect x="${X-5}" y="${Y-32}" width="10" height="50" rx="4" fill="#9a8a5c"/><path d="M${X-19} ${Y+16}h38l5 30q-24 22 -48 0z" fill="#8f7d4e" stroke="#554a2c" stroke-width="2"/><circle cx="${X}" cy="${Y+46}" r="6" fill="#3a3222"/></g>`)}
+${pb('master',2,0,'MASTER','START',1)}${pump('p1',3,'1M')}${pump('p2',4,'2M')}${pb('strStart',5,0,'STR. CYC. START','& WIRE HOME',1)}${pb('strStop',6,0,'STRAPPER','STOP')}
+${sel('mode',0,1,'BALER MODE',['MAN','SEMI-AUTO','AUTO'])}${sel('dens',1,1,'DENSITY',['LOW','MED LOW','MED HIGH','HIGH'])}${sel('gmode',2,1,'BALE GATE',['MAN','OFF','AUTO'])}${pb('compStart',3,1,'COMPRESSION','RAM START')}${hole(CX(4),810)}${pb('baleMade',5,1,'BALE','MADE',1)}${pb('silence',6,1,'SILENCE','ALARM')}
+${sel('comp',0,2,'COMP. RAM',['RET','OFF','ADV'],1,1)}${sel('ej',1,2,'EJECT RAM',['RET','OFF','ADV'],2,1)}${sel('gate',2,2,'BALE GATE',['OPEN','OFF','CLOSE'])}${sel('conv',3,2,'CONVEYOR',['MAN','OFF','AUTO'],2,1)}${sel('dec',5,2,'DECOMP. PLATEN',['RET','NORM','ADV'])}${pb('printer',6,2,'PRINTER','',0,(x,y)=>`<path d="M${x+91} ${y+96}l-24 7l9 34l-13 9l28 26zM${x-88} ${y+139}l26 -4l-4 6l-22 3z" fill="#868e96"/>`+T(x,y+47,'OFF',18)+T(x-54,y+66,'RESET',17,'data-w="54"')+T(x+54,y+66,'START',17,'data-w="54"'))}
+<g class="c" data-l="led" tabindex="0" role="img" aria-label="Eject ram position and fault code display"><rect x="1500" y="500" width="374" height="156" rx="4" fill="#0d0d0f"/><rect x="1514" y="512" width="346" height="128" fill="#1c0508"/>${digit(0,1628)}${digit(1,1700)}<path d="M1514 512h190l-60 128h-130z" fill="#fff" opacity=".05"/><rect class="ring" x="1500" y="500" width="374" height="156" rx="4"/></g>
+${plate(1494,672,386,214)}${T(1687,696,'DIAGNOSTIC GUIDE',22)}<path d="M1692 706v172" stroke="#8c8568"/>${F.slice(1).map(([n],k)=>`<text data-f="${k+1}" x="${k<8?1502:1700}" y="${724+k%8*20.5}" font-size="16.5" style="text-anchor:start" data-w="${k<8?184:174}">${k+1}. ${n.toUpperCase()}</text>`).join('')}
+${hole(1590,1010)}<g class="c" data-c="lampTest" tabindex="0" role="button" aria-label="Diagnostic lamp test, hold">${(x=>`${plate(x-86,900,172,186)}${T(x,927,'DIAGNOSTIC',21)}${T(x,951,'LAMP TEST',21)}${bez(x,1022)}<g class="cap" style="transform-origin:${x}px 1022px"><circle cx="${x}" cy="1022" r="40" fill="#25272a" stroke="#0d0e0f" stroke-width="2"/>${rings(x,1022,[12,21,30],'#565a5e')}</g><rect class="ring" x="${x-86}" y="900" width="172" height="186" rx="5"/>`)(1790)}</g><g id="hl"></g>`;
+document.fonts?.ready.then(()=>{for(const t of el.querySelectorAll('[data-w]')){const w=+t.dataset.w;try{if(t.getComputedTextLength()>w){t.setAttribute('textLength',w);t.setAttribute('lengthAdjust','spacingAndGlyphs')}}catch(e){}}});
+
+/* ---------- controls ---------- */
+const INFO={gau:'Main hydraulic pressure. Fast moves sit under 1,000 psi, shearing climbs past 1,500, and the last strokes of a bale run up to the density setting.',led:'Eject ram position, from 00 when it is home to 99 when it is all the way out. If a fault trips, its code flashes here instead and matches the diagnostic guide underneath.'};
+LG.forEach(([,g,,ls])=>ls.forEach(l=>INFO[l[0]]=`${g}, ${l[3]} ${l[4]}. ${l[6]}`));
+const CI={estop:'Emergency stop. Push to kill control power and both pumps. Tap again to pull it out.',key:'Control key. Nothing works until it is ON.',master:'Master start. Turns control power on and clears a fault code once its cause is gone. Lit when control power is on.',p1:'Hydraulic pump 1M. Pull to start, push to stop. One pump alone runs everything at half speed.',p2:'Hydraulic pump 2M. Pull to start, push to stop.',strStart:'Strapper cycle start. Ties one wire at an index stop. Lit when the wire is home.',strStop:'Strapper stop. Halts tying until you press cycle start again.',compStart:'Compression ram start. One stroke in SEMI-AUTO, or starts the continuous cycle in AUTO.',baleMade:'Bale made. Lit when the bale reaches density. Press it any time to finish a partial bale with whatever is in the baler. In SEMI-AUTO, press it to eject a full bale too.',silence:'Silence alarm. Quiets the horn; the code stays up.',printer:'Printer. Push it to print the ticket for the last bale. AUTO prints by itself. The plate still shows RESET, OFF and START, but a push button is fitted.',lampTest:'Lamp test. Hold it to light every lamp and segment, so you can spot a dead bulb.',
+mode:'Baler mode. MAN uses the bottom-row selectors, SEMI-AUTO does one stroke per press, AUTO runs bale after bale.',dens:'Density. Sets the pressure that counts as a finished bale: 1,200, 1,600, 2,000 or 2,400 psi here.',gmode:'Bale gate mode. AUTO lets the cycle work the gate, MAN hands it to the OPEN and CLOSE switch.',comp:'Comp ram, manual mode only.',ej:'Eject ram, manual mode only. With the gate closed, ADV squeezes a part bale against it, up to the density setting. With the gate open, it pushes the bale out and stops for each wire.',gate:'Bale gate open and close, live when the gate mode is MAN.',conv:'Conveyor. AUTO stops when the charge box is full. MAN never stops, so it will overfill the box.',dec:'Decompression platen. NORM lets the cycle move it. RET backs it off the bale, ADV brings it in. It is the end wall of the chamber, so backing it off loosens a finished bale and makes room for an oversize one.'};
+const info=t=>{$('info').textContent=t};
+function step(id,to){const n=SEL[id].pos.length,o=S[id];S[id]=clamp(to,0,n-1);if(S[id]===o)return;clack(.12);
+ if(id==='mode'){halt();S.hold=false}
+ if(id==='gmode'&&S.gmode===2&&S.mode===0)say('Gate mode AUTO only works in SEMI-AUTO or AUTO.')}
+const act={
+ estop(){S.estop=!S.estop;clack(.4)},
+ key(){S.key=!S.key;clack(.15)},
+ master(){if(S.estop||!S.key){say(S.estop?'The E-stop is still in.':'The control key is OFF.');return}S.mcr=true;
+  if(S.fault){if(S.inj[S.fault])say('The code will not clear: its cause is still in the machine.');else{S.fault=0;S.alarm=false;S.tm={}}}},
+ p1(){pull('p1')},p2(){pull('p2')},
+ strStart(){if(!S.mcr)return say('No control power.');if(S.inj[7]&&S.fault===7)return say('Repair the index fault first.');
+  if(S.be>0&&S.wires<wiresFor()&&S.e>=wireAt(S.wires)&&S.m1+S.m2>.6){if(!S.wt){S.wt=2.4;S.w9=0}S.hold=false}
+  else if(S.hold)S.hold=false;else say('The strapper only ties when a bale is stopped at an index point.')},
+ strStop(){if(S.mcr){S.wt=0;S.hold=true;if(S.be>0)say('Strapper stopped.')}},
+ compStart(){if(!S.mcr)return say('No control power.');if(S.fault)return say('Clear the fault code first.');
+  if(!S.mode)return say('COMPRESSION RAM START does nothing in MAN. Use the COMP. RAM selector.');
+  if(S.m1+S.m2<.6)return say('Start the pumps first.');
+  if(S.over)return say('The bale is oversize. Turn to MAN and back the platen off to make room.');
+  if(S.mode===1&&S.made&&!S.be)return say('The bale is made. Press BALE MADE to eject it.');
+  S.run=true;if(S.mode===1&&!S.made)S.stroke='adv'},
+ baleMade(){if(!S.mcr)return say('No control power.');if(S.fault)return say('Clear the fault code first.');
+  if(S.over)return say('The bale is oversize. Turn to MAN and back the platen off to make room.');
+  if(S.be>0||S.go||S.mode&&S.early&&S.run)return say('This bale is already on its way out.');
+  if(!S.made&&S.m+S.charge<20)return say('There is nothing in the baler to make a bale from.');
+  if(!S.mode){
+   if(S.early){S.early=false;S.made=S.m>0&&press(1)>=TGT[S.dens]&&S.pk>=TGT[S.dens]*.97;return say('Partial bale cancelled.')}
+   if(S.made)return say('This bale is already made. Eject it with the bottom-row selectors.');
+   S.early=true;return}
+  if(S.m1+S.m2<.6)return say('Start the pumps first.');
+  if(S.made)S.go=true;else S.early=true;
+  S.run=true;S.stroke=null},
+ silence(){S.alarm=false},
+ printer(){const b=S.log[0];if(!S.mcr)return say('No control power.');if(!b)return say('No finished bale to print yet.');b.p=true;saveLog();slips();say(`Ticket printed for bale ${b.n}.`)},
+ lampTest(){}};
+function pull(k){if(S[k]){S[k]=false;clack(.3);return}if(!S.mcr)return say('No control power: press MASTER START first.');if(S.fault>13&&S.inj[S.fault])return say('The pump trips straight back out. Repair the fault first.');S[k]=true;clack(.4)}
+function use(id,ev){audio();info(CI[id]);
+ if(SEL[id]){const s=SEL[id];let to;
+  if(ev&&ev.clientX!=null&&ev.detail){const p=new DOMPoint(ev.clientX,ev.clientY).matrixTransform(el.getScreenCTM().inverse()),dx=p.x-s.x,dy=p.y-s.y;
+   if(dy<-34){const a=Math.atan2(dx,-dy)*57.3;to=s.ang.reduce((b,v,k)=>Math.abs(v-a)<Math.abs(s.ang[b]-a)?k:b,0)}else to=S[id]+(dx<0?-1:1)}
+  else to=(S[id]+1)%s.pos.length;
+  step(id,to)}
+ else act[id]();
+ tapped(id);draw()}
+el.addEventListener('click',e=>{const g=e.target.closest('.c');if(!g)return;if(g.dataset.l){info(INFO[g.dataset.l]);tapped(g.dataset.l)}else use(g.dataset.c,e)});
+el.addEventListener('keydown',e=>{const g=e.target.closest('.c');if(!g)return;const id=g.dataset.c;
+ if(e.key==='Enter'||e.key===' '){e.preventDefault();if(e.repeat)return;if(id==='lampTest'){test=true;draw()}else if(id)use(id);else{info(INFO[g.dataset.l]);tapped(g.dataset.l)}}
+ else if(SEL[id]&&/^Arrow/.test(e.key)){e.preventDefault();step(id,S[id]+(/Left|Down/.test(e.key)?-1:1));draw()}});
+el.addEventListener('keyup',()=>{test=false});
+el.addEventListener('pointerdown',e=>{const g=e.target.closest('[data-c]');if(!g)return;g.classList.add('dn');if(g.dataset.c==='lampTest'){test=true;info(CI.lampTest)}});
+for(const t of['pointerup','pointercancel','blur'])addEventListener(t,()=>{test=false;el.querySelectorAll('.dn').forEach(g=>g.classList.remove('dn'))});
+el.addEventListener('contextmenu',e=>e.preventDefault());
+
+/* ---------- paint panel ---------- */
+const L={},C={};el.querySelectorAll('[data-l]').forEach(g=>L[g.dataset.l]=g);el.querySelectorAll('[data-c]').forEach(g=>C[g.dataset.c]=g);
+const segs=[...el.querySelectorAll('[data-d]')].map(d=>[...d.children]),fl=[...el.querySelectorAll('[data-f]')];
+let tgt='',lastF=-1,ticks=0,shown='',aimed='',part='';
+/* instruction text: control names and positions, which are in capitals, get a yellow marker */
+function mark(t){if(t===shown)return;shown=t;$('next').innerHTML=t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\b[A-Z][A-Z0-9][A-Z0-9.\-]*(?: (?:&amp;|[A-Z0-9]{2,}[A-Z0-9.\-]*))*/g,m=>{const dot=/[^.]\.$/.test(m)&&!/(RET|ADV|COMP|DECOMP)\.$/.test(m);return dot?`<b>${m.slice(0,-1)}</b>.`:`<b>${m}</b>`})}
+const wantPos=(id,t)=>{const m=/\b(?:to|on|then) (SEMI-AUTO|AUTO|OPEN|CLOSE|ADV|RET|NORM|MAN|HIGH|OFF)\b/.exec(t||'');return m?SEL[id].pos.indexOf(m[1]):-1};
+const PART={comp:'Comp ram',c11:'Comp ram',c12:'Comp ram',c13:'Comp ram',ej:'Eject ram',r2r:'Eject ram',r2a:'Eject ram',led:'Eject ram',gate:'Bale gate',gmode:'Bale gate',g18:'Bale gate',g19:'Bale gate',dec:'Platen',d0:'Platen',d1:'Platen',conv:'Conveyor',strStart:'Strapper',wir:'Strapper'};
+/* the highlight: ring, what to do, and for a selector the position and which way to turn */
+function aim(id,watch,txt){
+ const g=C[id]||L[id],to=!watch&&SEL[id]?wantPos(id,txt):-1,verb=!g?'':watch?'WATCH':L[id]?'TAP':SEL[id]?to<0?'TURN':'TURN TO '+SEL[id].pos[to]:id==='estop'?S.estop?'PULL OUT':'PUSH IN':id==='p1'||id==='p2'?S[id]?'PUSH IN':'PULL OUT':id==='key'?S.key?'TURN TO OFF':'TURN TO ON':id==='lampTest'?'HOLD':'PRESS';
+ const k=id+verb+(SEL[id]?S[id]:'');if(k===aimed)return;aimed=k;part=PART[id]||'';if(!g){$('hl').innerHTML='';return}
+ const q=g.querySelector('.ring'),[x,y,w,h]=['x','y','width','height'].map(a=>+q.getAttribute(a)),Y='var(--mk)',K='var(--mki)',box=(c,sw,d='')=>`<rect x="${x-5}" y="${y-5}" width="${w+10}" height="${h+10}" rx="9" fill="none" stroke="${c}" stroke-width="${sw}" ${d}/>`;
+ let o=`<g class="hlp">${box(K,19)}${box(Y,11,watch?'stroke-dasharray="26 13"':'')}</g>`;
+ if(to>=0){const e=SEL[id],n=e.pos.length,a=e.ang[S[id]],b=e.ang[to],top=e.y-122;
+  const [px,py,pw,ph]=n===4?[[e.x-85,top+62,46,23],[e.x-55,top+29,46,37],[e.x+9,top+29,46,37],[e.x+39,top+62,46,23]][to]:[[e.x-84,top+48,58,25],[e.x-(id==='mode'?48:31),top+29,id==='mode'?96:62,24],[e.x+26,top+48,58,25]][to];
+  o+=`<rect x="${px}" y="${py}" width="${pw}" height="${ph}" rx="5" fill="${Y}" stroke="${K}" stroke-width="3"/>`+(ph>30?e.pos[to].split(' ').map((v,k)=>`<text x="${px+pw/2}" y="${py+16+k*15}" font-size="16">${v}</text>`).join(''):`<text x="${px+pw/2}" y="${py+ph/2+6}" font-size="17">${e.pos[to]}</text>`);
+  if(a!==b){const R=54,sg=b>a?1:-1,at=(v,rr=R)=>{const z=v*Math.PI/180;return(e.x+rr*Math.sin(z)).toFixed(1)+' '+(e.y-rr*Math.cos(z)).toFixed(1)},c=b-sg*13,arc=`<path d="M${at(a)}A${R} ${R} 0 0 ${sg>0?1:0} ${at(c)}" fill="none" `;
+   o+=`${arc}stroke="${K}" stroke-width="13"/><path d="M${at(b+sg*4)}L${at(c,R+13)}L${at(c,R-15)}z" fill="${Y}" stroke="${K}" stroke-width="4" stroke-linejoin="round"/>${arc}stroke="${Y}" stroke-width="7"/>`}}
+ const lampy=!!L[id]&&id!=='gau',fs=lampy&&id!=='led'?20:25,tw=verb.length*fs*.6+24,th=fs+13,ty=lampy?y-th+4:y+h-th+16,tx=clamp(x+w/2-tw/2,4,1890-tw);
+ o+=`<g class="hlt"><rect x="${tx}" y="${ty}" width="${tw}" height="${th}" rx="7" fill="${Y}" stroke="${K}" stroke-width="4"/><text x="${tx+tw/2}" y="${ty+th/2+fs*.35}" font-size="${fs}">${verb}</text></g>`;
+ $('hl').innerHTML=o}
+const view=()=>[document.querySelector('.top').getBoundingClientRect().bottom,innerHeight];
+function seen(id){const g=spot(id);if(!g)return true;const a=(g.querySelector?.('.ring')||g).getBoundingClientRect(),[t,b]=view();return a.top>t-12&&a.bottom<b+12&&a.left>-12&&a.right<innerWidth+12}
+function bring(id){const g=spot(id);if(!g)return;centre(id);if(seen(id))return;const a=(g.querySelector?.('.ring')||g).getBoundingClientRect(),[t,b]=view();if(a.top<t||a.bottom>b)scrollTo({top:scrollY+a.top-t-Math.max(24,(b-t-a.height)/2),behavior:'smooth'})}
+/* the lamp that will light when the move in progress is finished */
+function watchLamp(){if(mv.wire)return'';if(mv.c>0&&S.r<1)return'c12';if(mv.c<0)return'c11';if(mv.g)return mv.g>0?'g18':'g19';if(mv.j<0)return'r2r';if(mv.d)return mv.d>0?'d1':'d0';if(mv.j>0)return S.m>0&&S.g>=1?S.wires<wiresFor()?'wir':'r2a':'led';return''}
+function draw(){
+ const on=S.mcr,H=mv.c>0&&S.r>=.73||mv.j>0,Lo=on&&!H&&(mv.c||mv.j||mv.g||mv.d);
+ const v={c12:S.r>=.995,c13:S.r>=.73,pt1:S.r>=.9&&S.m>0&&!S.over&&(S.made||S.be>0),s9:mv.c>0,s10:mv.c>0&&S.r>=.73,s12:mv.c<0&&!mv.dc||mv.c>0&&S.r<.73,c11:S.r<=.005,s11:mv.c>0&&S.r>=.73,
+  r2a:S.e>=.99,wir:!!(mv.wire||mv.idx),s7:mv.j>0,s8:mv.j<0,r2r:S.e<=.012,g19:S.g<=.01,s14:mv.g<0,g18:S.g>=.99,s13:mv.g>0,d1:S.d>=.99,s15:mv.d>0,d0:S.d<=.01,s16:mv.d<0,
+  s2:H&&S.p1,s3:Lo&&S.p1,s5:H&&S.p2,s4:Lo&&S.p2,ovr:S.over,s6:mv.dc};
+ for(const k in v)L[k].classList.toggle('lit',!!(on&&(v[k]||test)));
+ const cl=(k,b)=>C[k].classList.toggle('lit',!!(on&&(b||test)));
+ cl('master',1);cl('p1',S.p1);cl('p2',S.p2);cl('strStart',!S.wt&&!S.inj[9]);cl('baleMade',S.made||S.early);
+ for(const k in SEL){const s=SEL[k];el.querySelector(`[data-t=${k}]`).style.transform=`rotate(${s.ang[S[k]]}deg)`;C[k].setAttribute('aria-valuetext',s.pos[S[k]]);C[k].setAttribute('aria-valuenow',S[k])}
+ for(const k of['p1','p2'])el.querySelector(`[data-pp=${k}]`).style.transform=`scale(${S[k]?1.05:.94})`;
+ $('mush').style.transform=`scale(${S.estop?.86:1})`;$('keyg').style.transform=`rotate(${S.key?45:-45}deg)`;
+ $('ndl').style.transform=`rotate(${GA(clamp(S.P+(S.P>300?Math.sin(S.t*37)*18:0),0,5050))}deg)`;
+ /* display: eject ram position 00-99; a fault code flashes over it */
+ const num=S.fault?(performance.now()%900<600?S.fault:''):Math.min(99,Math.floor(S.e*100+1e-6));
+ const s=on||S.key&&!S.estop?test&&on?'88':num===''?'':String(num).padStart(2,'0'):'';
+ segs.forEach((g,k)=>g.forEach(p=>p.setAttribute('fill',s&&DIG[+s[k]].includes(p.dataset.s)?'#ff2b4a':'#3a0a10')));
+ if(lastF!==S.fault){lastF=S.fault;fl.forEach(t=>t.style.fill=+t.dataset.f===S.fault?'#c1121f':'')}
+ const g=guide();if(les)lessonStep(g);$('now').textContent=g.now;
+ const w=noteT>0?note:les?.done?'':why,talk=coachOn||les;$('next').classList.toggle('warn',!!w);
+ mark(w?(talk&&g.nx&&noteT<=0?w+' '+g.nx:w):talk?g.nx:'');
+ const t=coachOn||les?.show?g.t:'';
+ if(t!==tgt){tgt=t;$('fix').classList.toggle('hlb',t==='fix');if(t&&!g.watch){if(les)bring(t);else centre(t)}}
+ aim(t,g.watch,g.nx);
+ $('find').classList.toggle('show',!!t);if(!(++ticks%12)||!t)$('find').classList.toggle('far',!!t&&!seen(t));
+ const tm=1400*Math.cbrt(TGT[S.dens]/3000);
+ $('v-ch').textContent=Math.round(S.charge)+' lb';$('t-ch').style.left=S.lvl/3+'%';$('b-ch').style.width=clamp(S.charge/3,0,100)+'%';$('b-ch').style.background=S.charge>250?'#ff5a4a':'';
+ $('v-m').textContent=Math.round(S.m).toLocaleString('en')+' lb';$('b-m').style.width=clamp(S.m/16,0,100)+'%';$('t-m').style.left=tm/16+'%';
+ $('v-o').textContent=Math.round(S.temp)+' °C';$('b-o').style.width=S.oil+'%'}
+
+/* ---------- machine view ---------- */
+const cv=$('yard'),q=cv.getContext('2d');let W=0,Ht=0,sc=1,ox=0,oy=0;
+const ro=new ResizeObserver(()=>{const d=Math.min(devicePixelRatio||1,2);W=cv.clientWidth;Ht=cv.clientHeight;cv.width=W*d;cv.height=Ht*d;q.setTransform(d,0,0,d,0,0);
+ sc=Math.min(W/23,Ht/12.1);ox=W/2-sc*4.7;oy=Ht/2-sc*2.15;yard()});
+const A=.87,B=.3,Z=.76,Q=(x,y,z)=>[ox+(x-y)*A*sc,oy+(x+y)*B*sc-z*Z*sc];
+const pg=(f,s,...p)=>{q.beginPath();p.forEach((a,k)=>{const[u,v]=Q(...a);k?q.lineTo(u,v):q.moveTo(u,v)});q.closePath();if(f){q.fillStyle=f;q.fill()}if(s){q.strokeStyle=s;q.lineWidth=1;q.stroke()}};
+const bx=(a,b,c,d,e,f,t,l,r,s)=>{pg(l,s,[a,d,e],[b,d,e],[b,d,f],[a,d,f]);pg(r,s,[b,c,e],[b,d,e],[b,d,f],[b,c,f]);pg(t,s,[a,c,f],[b,c,f],[b,d,f],[a,d,f])};
+const ln=(c,w,...p)=>{q.beginPath();p.forEach((a,k)=>{const[u,v]=Q(...a);k?q.lineTo(u,v):q.moveTo(u,v)});q.strokeStyle=c;q.lineWidth=w;q.stroke()};
+sd=99;const CH=Array.from({length:64},()=>[rnd(),rnd(),rnd(),.35+rnd()*.6,['#b98a55','#c99c66','#a67744','#d3ad7c','#8f9aa3','#c9c4b5'][Math.floor(rnd()*6)]]),HT=Array.from({length:46},()=>[rnd(),rnd(),rnd()]);
+function bale(x0,x1,y0,h,w,len=5){const y1=y0+len;bx(x0,x1,y0,y1,0,h,'#c79a63','#a87b47','#8f6536');
+ q.globalAlpha=.55;for(const[a,b,c]of HT){const k=c>.5?'#dcb887':'#7a532a';ln(k,1,[x1,y0+a*(len-.6),b*h],[x1,y0+a*(len-.6)+.6,b*h]);ln(k,1,[x0+b*(x1-x0)*.8,y0+a*(len-.4),h],[x0+b*(x1-x0)*.8+.4,y0+a*(len-.4),h]);if(c>.4)ln(k,1,[x0+a*(x1-x0)*.8,y1,b*h],[x0+a*(x1-x0)*.8+.45,y1,b*h])}q.globalAlpha=1;
+ for(let k=0;k<w;k++){const y=y1-(len<1?len/2:.5+k);ln('#eef3f6',1.6,[x0,y,h],[x1,y,h],[x1,y,0])}}
+const lab=(t,x,y,z,dx,dy,al='center')=>{const[u,v]=Q(x,y,z);q.font='600 13px Barlow,Arial';const w=q.measureText(t).width,l=u+dx-(al==='left'?0:al==='right'?w:w/2);q.textAlign='left';const X=clamp(l,1,W-w-1),yy=Math.max(13,v+dy);if(t===part){q.fillStyle=mk[1];q.fillRect(X-6,yy-15,w+12,21);q.fillStyle=mk[0];q.fillRect(X-4,yy-13,w+8,17);q.fillStyle=mk[1]}else q.fillStyle='#d5d3c8';q.fillText(t,X,yy)};
+function yard(){
+ q.clearRect(0,0,W,Ht);const xr=4+6*S.r,ye=6.5*S.e,st='#0006',glass='rgba(190,205,215,.10)',gl='rgba(205,218,226,.55)';
+ pg('#2c3034',0,[-1,-1,0],[15,-1,0],[15,4.1,0],[17,4.1,0],[17,7,0],[15,7,0],[15,12.4,0],[8.4,12.4,0],[8.4,6.6,0],[-1,6.6,0]);
+ pg(0,'#b59a2c',[-.6,-.6,0],[14.7,-.6,0],[14.7,4.4,0],[16.7,4.4,0],[16.7,6.7,0],[14.7,6.7,0],[14.7,12,0],[8.8,12,0],[8.8,6.2,0],[-.6,6.2,0]);
+ /* conveyor */
+ for(const y of[-5.6,-2.4])for(const x of[4.9,7.9])ln('#4b5258',2.5,[x,y,0],[x,y,2.1+(y+6.6)*.5]);pg('#4a5157',st,[8.2,-6.6,1.7],[8.2,-6.6,2.4],[8.2,.5,5.95],[8.2,.5,5.25]);pg('#343a3f',st,[4.6,.5,5.95],[8.2,.5,5.95],[8.2,.5,5.25],[4.6,.5,5.25]);pg('#1f2326','#59616a',[4.6,-6.6,2.4],[8.2,-6.6,2.4],[8.2,.5,5.95],[4.6,.5,5.95]);
+ for(let k=0;k<9;k++){const f=(k/9+S.bp*.12)%1,y=-6.6+7.1*f,z=2.4+3.55*f;ln('#565e64',2,[4.7,y,z],[8.1,y,z]);
+  if(S.belt||S.bp){const c=CH[k];const x=4.9+c[0]*2.3;if(S.belt)bx(x,x+.8,y+.1,y+.6,z,z+.35,c[4],'#8a6236','#74502a')}}
+ /* comp cylinder */
+ bx(-.4,3.2,1.8,3.2,.8,2.2,'#7e8890','#59626a','#48515a',st);bx(3.2,Math.max(3.25,xr-1.5),2.2,2.8,1.2,1.8,'#eef2f4','#b9c1c6','#9aa3a9');
+ /* box floor and back wall */
+ pg('#4c545b',st,[4,0,0],[13.4,0,0],[13.4,5,0],[4,5,0]);pg('#5e6870',st,[4,0,0],[10,0,0],[10,0,3],[4,0,3]);
+ /* comp ram */
+ bx(xr-1.5,xr,0,5,0,3,'#cfd6da','#98a2a9','#aab4bb',st);
+ /* loose material */
+ const n=Math.min(64,Math.round(S.charge/4.2));if(n){const h=.4+S.charge/95,x1=Math.max(8.6,xr+.5);
+  CH.slice(0,n).map(c=>[xr+c[0]*Math.max(.2,x1-xr-.9),c[1]*4.2,c[2]*h,c]).sort((a,b)=>a[0]+a[1]+a[2]*.4-b[0]-b[1]-b[2]*.4).forEach(([x,y,z,c])=>bx(x,x+c[3],y,y+c[3],z,z+.22,c[4],'#80592f','#6d4a25'))}
+ /* gate track on the floor, under everything that crosses it */
+ bx(9.9,16.3,5.02,5.38,0,.1,'#aab4bb','#6b757c','#565f66');
+ /* front wall and far strapper post sit behind the eject ram */
+ pg(glass,gl,[4,5,0],[10,5,0],[10,5,3],[4,5,3]);
+ bx(9.4,9.9,5.6,6.3,0,3.9,'#8fa9b9','#5f7c8e','#4a6474',st);
+ /* eject ram, in front of the comp ram */
+ bx(10.8,12.2,-6.2,-1.4,.8,2.2,'#7e8890','#59626a','#48515a',st);
+ bx(11.2,11.8,-1.4,Math.max(-1.35,ye-.4),1.2,1.8,'#eef2f4','#b9c1c6','#9aa3a9');
+ bx(10,13,ye-.4,ye,0,3,'#d8a72b','#c08f1c','#a27714',st);
+ /* bale */
+ const px=13+.45*(1-S.d);
+ if(S.m>0){const dd=S.be>0?thick():Math.min(13-Math.max(xr,8.5),thick());const bx1=oversize()?Math.min(px,13.2):13;bale(oversize()&&S.r>=1?10:13-dd,bx1,S.be>0?6.5*S.be:5-S.bl,tall(),S.wires,S.bl)}
+ bx(px,px+.4,0,5,0,3,'#6fa0c4','#4d7fa5','rgba(77,127,165,.62)',st);
+ /* walls */
+ ln('#e9b93a',2.5,[8.4,0,3],[8.4,5,3]);
+ pg(glass,gl,[4,5,3],[8.4,5,3],[8.4,5,5.6],[4,5,5.6]);pg(glass,gl,[8.4,0,3],[8.4,5,3],[8.4,5,5.6],[8.4,0,5.6]);pg(0,gl,[4,0,5.6],[8.4,0,5.6],[8.4,5,5.6],[4,5,5.6]);
+ if(S.r<.06&&S.belt)for(let k=0;k<5;k++){const c=CH[k+12],f=(S.bp*1.7+c[2])%1;bx(5+c[0]*2.6,5.5+c[0]*2.6,.8+c[1]*3,1.4+c[1]*3,6.2-5.4*f,6.4-5.4*f,c[4],'#80592f','#6d4a25')}
+ /* gate */
+ /* slides right along a floor track, clear of the bale */
+ const gx0=10+3.1*S.g;q.globalAlpha=.86;bx(gx0,gx0+3,5.05,5.35,.1,3,'#e0525b','#c12c37','#8f1a24',st);q.globalAlpha=1;
+ /* strapper */
+ bx(13.15,13.7,5.6,6.3,0,3.9,'#8fa9b9','#5f7c8e','#4a6474',st);bx(9.4,13.7,5.6,6.3,3.3,3.9,S.wt?'#ffe07a':'#8fa9b9',S.wt?'#e8b93a':'#5f7c8e','#4a6474',st);
+ if(S.out){q.globalAlpha=clamp(1.6-S.out.y/4,0,1);bale(13-(S.out.dd||3),13,6.5+S.out.y,S.out.h||3,S.out.w,S.out.l||5);q.globalAlpha=1}
+ /* beacon */
+ const fsh=S.alarm&&Math.sin(S.t*9)>0;const[bu,bv]=Q(4.2,.2,6.1);q.beginPath();q.arc(bu,bv,sc*.32,0,7);q.fillStyle=fsh?'#ff4b32':'#5b2622';q.fill();if(fsh){q.beginPath();q.arc(bu,bv,sc*1,0,7);q.fillStyle='rgba(255,75,50,.28)';q.fill()}
+ if(W>300){lab('Comp ram',2.3,5.1,0,-6,14,'right');lab('Eject ram',12.2,-3.4,.8,6,20,'left');lab('Conveyor',6.2,-3,4.6,0,-12);lab('Strapper',13.7,6.3,0,2,24,'left');q.globalAlpha=clamp(1-2*S.g,0,1);lab('Bale gate',8.7,6.5,0,-16,8,'right');q.globalAlpha=clamp(2*S.g-1,0,1);lab('Bale gate',16.4,5.4,0,8,-7,'left');q.globalAlpha=1;lab('Platen',13.9,1.3,0,10,8,'left')}}
+
+/* ---------- highlight color ---------- */
+const COLS=[['Yellow','#ffd23c'],['Orange','#ff9500'],['Red','#ff3b30'],['Pink','#ff5c9e'],['Magenta','#ee2ee6'],['Purple','#a566ff'],['Indigo','#6675ff'],['Blue','#1e90ff'],['Sky','#5fd0ff'],['Teal','#00d3c3'],['Green','#2bd957'],['Lime','#b9f000'],['White','#ffffff'],['Silver','#b4bbc2'],['Brown','#b8742f'],['Black','#15161a']];
+let mk=['#ffd23c','#15161a'];
+const inkOn=h=>{const[a,b,c]=[1,3,5].map(k=>{const v=parseInt(h.slice(k,k+2),16)/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4});return .2126*a+.7152*b+.0722*c>.179?'#15161a':'#ffffff'};
+function paint(name,save){const c=COLS.find(v=>v[0]===name)||COLS[0];mk=[c[1],inkOn(c[1])];const d=document.documentElement.style;d.setProperty('--mk',mk[0]);d.setProperty('--mki',mk[1]);
+ $('colname').textContent=c[0];$('swatch').innerHTML=COLS.map(([n,h])=>`<button data-c="${n}" aria-label="${n}" title="${n}" aria-pressed="${n===c[0]}" style="background:${h};color:${inkOn(h)}">${n===c[0]?'✓':''}</button>`).join('');
+ if(save)try{localStorage.setItem('baler-mark',c[0])}catch(e){}}
+{let n='';try{n=localStorage.getItem('baler-mark')||''}catch(e){}paint(n)}
+$('swatch').onclick=e=>{const b=e.target.closest('button');if(b)paint(b.dataset.c,1)};
+$('colb').onclick=()=>{const h=$('cols').hidden=!$('cols').hidden;$('colb').setAttribute('aria-expanded',!h)};
+
+/* ---------- lessons ---------- */
+/* step: s text, n why, t control or lamp to use, ok finished when true, find 1 = look for it first,
+   o choices with the right one first, b button label with f its action */
+const NM={estop:'EMERGENCY STOP',key:'the CONTROL key',master:'MASTER START',p1:'HYD PUMP 1M',p2:'HYD PUMP 2M',strStart:'STR. CYC. START',strStop:'STRAPPER STOP',mode:'BALER MODE',dens:'DENSITY',gmode:'BALE GATE in the middle row (MAN, OFF, AUTO)',compStart:'COMPRESSION RAM START',baleMade:'BALE MADE',silence:'SILENCE ALARM',comp:'COMP. RAM',ej:'EJECT RAM',gate:'BALE GATE in the bottom row (OPEN, OFF, CLOSE)',conv:'CONVEYOR',dec:'DECOMP. PLATEN',printer:'PRINTER',lampTest:'DIAGNOSTIC LAMP TEST',gau:'the pressure gauge',led:'the display'};
+LG.forEach(([,g,,ls])=>ls.forEach(l=>NM[l[0]]=`${g} ${l[3]} ${l[4]}`));
+const UP={key:true,mcr:true,p1:true,p2:true,m1:1,m2:1,temp:44},AUTO={...UP,mode:2,gmode:2,conv:2,run:true};
+const out=()=>S.n>les.n0,tie=()=>mv.idx&&!S.wt?'strStart':'';
+const START=[
+ {s:'Pull the EMERGENCY STOP out.',n:'On the real machine, make sure nobody is in or near it first.',t:'estop',ok:()=>!S.estop},
+ {s:'Turn the CONTROL key to ON.',t:'key',ok:()=>S.key},
+ {s:'Press MASTER START.',n:'This turns on control power, and the button stays lit.',t:'master',ok:()=>S.mcr},
+ {s:'Pull HYD PUMP 1M to start it.',t:'p1',ok:()=>S.p1},
+ {s:'Pull HYD PUMP 2M to start it.',n:'One pump alone runs everything at half speed.',t:'p2',ok:()=>S.p2}];
+const EJECT=[
+ {s:'Turn DECOMP. PLATEN to RET and wait for RET. 17LSR.',n:'Backing the platen off loosens the bale so it can slide out.',t:'dec',ok:()=>S.d<=0},
+ {s:'Turn BALE GATE to OPEN and wait for OPEN 18LS.',t:'gate',ok:()=>S.g>=1}];
+const HOME=[
+ {s:'Turn EJECT RAM to RET and wait for RET. R2R.',n:'The gate cannot close until this ram is all the way back.',t:'ej',ok:()=>S.e<=0},
+ {s:'Turn BALE GATE to CLOSE and wait for CLOSED 15LS.',t:'gate',ok:()=>S.g<=0},
+ {s:'Turn COMP. RAM to RET and wait for RET. 11LS.',t:'comp',ok:()=>S.r<=0},
+ {s:'Turn DECOMP. PLATEN to ADV until ADV. 17LSA lights.',t:'dec',ok:()=>S.d>=1},
+ {s:'Turn DECOMP. PLATEN back to NORM.',t:'dec',ok:()=>S.dec===1}];
+const LES=[
+ {id:'panel',t:'Find your way around',d:'What the lamps, display and gauge are telling you.',raw:1,st:()=>({...UP,e:.01}),
+  fin:'LS lamps show where things are, SV lamps show what is being told to move, and the display follows the eject ram.',steps:[
+  {s:'Tap the lamp that says the bale gate is closed.',n:'Plates ending in LS are limit switches. They show where something is.',t:'g19',ok:()=>les.tap==='g19'},
+  {s:'Tap the lamp that lights while the gate is being told to open.',n:'Plates ending in SV are solenoid valves. They show what is being told to move.',t:'s13',ok:()=>les.tap==='s13'},
+  {s:'Tap the lamp that says the eject ram is home.',t:'r2r',ok:()=>les.tap==='r2r'},
+  {s:'Tap the display that counts the eject ram out.',n:'00 is home and 99 is all the way out. A fault code flashes here too.',t:'led',ok:()=>les.tap==='led'},
+  {s:'Tap the main hydraulic pressure gauge.',t:'gau',ok:()=>les.tap==='gau'},
+  {s:'Hold DIAGNOSTIC LAMP TEST and watch every lamp light.',n:'Any lamp that stays dark has a dead bulb.',t:'lampTest',ok:()=>test},
+  {s:'Which lamp has to be lit before the bale gate can close?',o:['Eject ram RET. R2R','Comp ram ADV. 12LS','Bale gate OPEN 18LS']}]},
+ {id:'start',t:'Start it up',d:'From dead to both pumps running, in the right order.',raw:1,st:()=>({estop:true}),
+  fin:'E-stop out, key on, master start, then the pumps one at a time.',steps:[...START,
+  {s:'Both pumps are running and nothing is moving. What should the gauge show?',o:['Close to zero','Your density setting','About 5,000 psi']}]},
+ {id:'stroke',t:'One stroke by hand',d:'Fill the box, press a load and bring the ram back.',st:()=>({...UP}),
+  fin:'Fill, forward, back. The ram runs fast to the shear blade, then slows down and pushes hard.',steps:[
+  {s:'Turn CONVEYOR to AUTO.',n:'In AUTO the belt stops by itself when the charge box is full.',t:'conv',ok:()=>S.conv===2},
+  {s:()=>filling(),ok:()=>S.charge>=120},
+  {s:'Turn COMP. RAM to ADV.',n:'It moves fast first. ADV. 9SV and RET & DA 12SV are both lit.',t:'comp',ok:()=>S.comp===2&&S.r>.05},
+  {s:'Watch ADV SLDN 13LS light as the ram reaches the shear blade.',w:'c13',ok:()=>S.r>=.73},
+  {s:'Let it go all the way forward, until ADV. 12LS lights.',n:'10SV and 11SV are on now, for full force.',w:'c12',ok:()=>S.r>=1},
+  {s:'Turn COMP. RAM to RET.',n:'DECOMPR. 6SV bleeds the pressure off before the ram reverses.',t:'comp',ok:()=>S.comp===0},
+  {s:'Wait for RET. 11LS.',w:'c11',ok:()=>S.r<=0},
+  {s:'What happens if you leave CONVEYOR in MAN?',o:['It never stops, so it can overfill the box','It only runs while the ram is forward','It runs backwards']}]},
+ {id:'full',t:'Make and eject a full bale',d:'The last stroke, five wires, and everything back home, all in MAN.',st:()=>({...UP,m:1130,strokes:7,charge:150}),
+  fin:'Press, loosen, open, eject and tie, then everything back in reverse.',steps:[
+  {s:'Turn COMP. RAM to ADV for the last stroke, and leave it there.',w:'pt1',n:'When the ram reaches the eject point, FULL PRESS 1PT1 and BALE MADE light up.',t:'comp',ok:()=>S.made&&S.r>=1},
+  ...EJECT,
+  {s:'Turn EJECT RAM to ADV.',w:'wir',n:'It stops by itself where the first wire goes on.',t:'ej',ok:()=>mv.idx||S.wires>0},
+  {s:'INDEX R2I is lit. Press STR. CYC. START to tie wire 1.',t:'strStart',ok:()=>S.wires>0||out()},
+  {s:'Tie the other four the same way. Press STR. CYC. START each time INDEX R2I lights.',w:'wir',t:tie,ok:()=>S.wires>4||out()},
+  {s:'Let the ram push the bale clear.',w:'led',ok:out},...HOME,
+  {s:'Press PRINTER to print the ticket.',t:'printer',ok:()=>S.log[0]?.p}]},
+ {id:'part',t:'Squeeze a part bale',d:'Use the eject ram against the closed gate when there is not enough for a full one.',st:()=>({...UP,m:420,strokes:3,charge:90}),
+  fin:'Comp ram forward, squeeze against the closed gate, then open up and eject. A shorter bale takes fewer wires.',steps:[
+  {s:'Turn COMP. RAM to ADV and wait for ADV. 12LS.',n:'It has to stay forward, because it is one wall of the chamber.',t:'comp',ok:()=>S.r>=1},
+  {s:'Leave the gate closed and turn EJECT RAM to ADV.',w:'led',n:'Watch the display climb. The ram stops when it reaches your density setting.',t:'ej',ok:()=>S.sqd},
+  {s:'One part bale stops the display at 45 and another at 26. Which has more material in it?',o:['The one that stopped at 26','The one that stopped at 45','They are the same']},
+  ...EJECT,
+  {s:'EJECT RAM is still on ADV, so it carries on. Press STR. CYC. START each time INDEX R2I lights.',w:'wir',t:()=>S.ej===2?tie():'ej',ok:out},...HOME]},
+ {id:'semi',t:'Semi-automatic',d:'One stroke for every press, and BALE MADE to send it out.',st:()=>({...UP,m:1000,strokes:6}),
+  fin:'You decide when each stroke happens, and the baler does the ejecting and tying.',steps:[
+  {s:'Turn BALER MODE to SEMI-AUTO.',t:'mode',ok:()=>S.mode===1},
+  {s:'Turn the BALE GATE mode, in the middle row, to AUTO.',n:'This lets the cycle open and close the gate.',t:'gmode',ok:()=>S.gmode===2},
+  {s:()=>S.conv===2?filling():'Turn CONVEYOR to AUTO and let the box fill.',t:()=>S.conv===2?'':'conv',ok:()=>S.conv===2&&S.charge>=120},
+  {s:'Press COMPRESSION RAM START once for each full box, until BALE MADE lights.',t:()=>!S.run&&S.charge>=120?'compStart':'',ok:()=>S.made&&!S.run},
+  {s:'Press BALE MADE to eject and tie it.',t:'baleMade',ok:()=>S.go||out()},
+  {s:'Watch it tie and clear the bale.',w:'led',ok:out},
+  {s:'Wait for the gate to close and the rams to come home.',w:'g19',ok:()=>!S.run&&S.r<=0&&S.e<=0&&S.g<=0}]},
+ {id:'auto',t:'Run it in automatic',d:'Set it up, start it, change density and stop it cleanly.',st:()=>({...UP,m:900,strokes:5}),
+  fin:'Gate mode, conveyor and platen have to be set for automatic before you press start. MAN stops the cycle.',steps:[
+  {s:'Turn BALER MODE to AUTO.',t:'mode',ok:()=>S.mode===2},
+  {s:'Turn the BALE GATE mode, in the middle row, to AUTO.',t:'gmode',ok:()=>S.gmode===2},
+  {s:'Turn CONVEYOR to AUTO.',t:'conv',ok:()=>S.conv===2},
+  {s:'DECOMP. PLATEN is already at NORM, so press COMPRESSION RAM START.',t:'compStart',ok:()=>S.run},
+  {s:'Let it finish this bale. The speed buttons shorten the wait.',w:'led',ok:out},
+  {s:'Turn DENSITY to HIGH.',n:'The next bale gets pressed harder and comes out heavier.',t:'dens',ok:()=>S.dens===3},
+  {s:'Stop the cycle: turn BALER MODE to MAN.',n:'COMP. RAM and EJECT RAM are both at RET, so the rams go home.',t:'mode',ok:()=>S.mode===0&&S.r<=0&&S.e<=0},
+  {s:'Turn CONVEYOR to OFF.',t:'conv',ok:()=>S.conv===1}]},
+ {id:'estop',t:'Emergency stop and restart',d:'Stop it dead, then bring it back the right way.',raw:1,st:()=>({...AUTO,m:600,strokes:4,charge:110}),
+  fin:'Find out why first. Then it is a normal start, and the cycle carries on from where it stopped.',steps:[
+  {s:'The baler is running. Hit the EMERGENCY STOP.',n:'Control power and both pumps drop out at once.',t:'estop',ok:()=>S.estop},
+  {s:'Someone hit the E-stop. What comes first?',o:['Find out why and make sure everyone is clear','Pull it out and restart','Turn the density down']},
+  {s:'Pull the EMERGENCY STOP out.',t:'estop',ok:()=>!S.estop},...START.slice(2),
+  {s:'Press COMPRESSION RAM START.',n:'Automatic does not restart by itself.',t:'compStart',ok:()=>S.run}]},
+ {id:'jam',t:'Clear a shear jam',d:'The box was overfilled and the ram stalls at the blade: code 04.',raw:1,st:()=>({...UP,m:500,strokes:3,charge:310}),
+  fin:'Back off and hit it again. On the real machine, never reach into the charge box unless it is locked out.',steps:[
+  {s:'The charge box is overfull. Turn COMP. RAM to ADV and see what happens.',w:'led',t:'comp',ok:()=>S.fault===4},
+  {s:'The ram is stuck at the blade and code 04 is flashing. Press SILENCE ALARM.',t:'silence',ok:()=>!S.alarm},
+  {s:'Turn COMP. RAM to RET and let it back off.',t:'comp',ok:()=>S.hits>0&&S.comp===0},
+  {s:'Press MASTER START to clear the code.',t:'master',ok:()=>!S.fault},
+  {s:'Turn COMP. RAM to ADV and hit it again.',t:'comp',ok:()=>S.r>=.8},
+  {s:'What caused this jam?',o:['Too much material in the charge box','Density set too low','The bale gate was closed']}]},
+ {id:'over',t:'Rescue an oversize bale',d:'The ram stops short, OVERSIZE BALE lights, and you make room with the platen.',st:()=>({...UP,m:1395,strokes:9,charge:185}),
+  fin:'Platen back, ram all the way home, then open the gate and eject with the platen still at RET.',steps:[
+  {s:'Turn COMP. RAM to ADV, and leave it there.',w:'ovr',n:'Watch the gauge go past your density setting.',t:'comp',ok:()=>S.over},
+  {s:'The ram stopped short and OVERSIZE BALE is lit. Turn DECOMP. PLATEN to RET.',n:'The platen is the end wall of the chamber. Backing it off makes room for the extra material.',t:'dec',ok:()=>S.dec===0&&S.d<=0},
+  {s:'Watch the comp ram push the bale into that space, until ADV. 12LS lights.',w:'c12',t:()=>S.comp===2?'':'comp',ok:()=>S.r>=1&&!S.over},
+  {s:'Why keep the platen back until this bale is out?',o:['With it in, the bale binds and the eject ram stalls','So the printer can weigh it','To keep the gate from closing']}]},
+ {id:'code',t:'Read and clear a fault code',d:'Something is broken. Read the code, name it, fix it and get going.',raw:1,st:()=>({...AUTO,m:1180,strokes:7,charge:150,inj:{[les.f]:true}}),
+  fin:'Silence, read, repair, clear, restart. The code will not clear while the cause is still there.',steps:[
+  {s:'Something is wrong with this baler. Watch the display until a code flashes.',w:'led',ok:()=>S.fault>0},
+  {s:'Press SILENCE ALARM.',n:'The horn stops, but the code stays up.',t:'silence',ok:()=>!S.alarm},
+  {s:'Look the code up in the diagnostic guide. What is it?',o:()=>[les.f,...[10,9,13,5].filter(v=>v!==les.f).slice(0,2)].map(v=>F[v][0])},
+  {s:'On the real machine, this is where you lock out, find the cause and fix it.',b:'It is repaired',f:()=>{S.inj={};fbtn()}},
+  {s:'Press MASTER START to clear the code.',t:'master',ok:()=>!S.fault},
+  {s:'Press COMPRESSION RAM START to carry on.',n:'If the wire did not go on, press STR. CYC. START too.',t:()=>S.run?S.hold&&S.be>0?'strStart':'':'compStart',ok:()=>S.run&&!(S.hold&&S.be>0)||out()},
+  {s:'Watch the bale go out.',w:'led',ok:out}]},
+ {id:'stop',t:'Shut it down',d:'End of shift: stop the feed, park the rams and kill the power.',raw:1,st:()=>({...AUTO,m:300,strokes:2,charge:80}),
+  fin:'Feed off, rams home, gate closed, pumps off, key out. Then lock it out before anyone goes near the inside.',steps:[
+  {s:'Turn CONVEYOR to OFF so nothing more comes in.',t:'conv',ok:()=>S.conv===1},
+  {s:'Turn BALER MODE to MAN and let the rams come home.',t:'mode',ok:()=>S.mode===0&&S.r<=0&&S.e<=0&&S.g<=0},
+  {s:'Push HYD PUMP 2M to stop it.',t:'p2',ok:()=>!S.p2},
+  {s:'Push HYD PUMP 1M to stop it.',t:'p1',ok:()=>!S.p1},
+  {s:'Turn the CONTROL key to OFF.',t:'key',ok:()=>!S.key},
+  {s:'The key is off and it is quiet. Can someone climb in to clear it?',o:['Not until it is locked out, tagged and proven dead','Yes, the key is off','Yes, once the pumps stop spinning']}]},
+ {id:'solo',t:'On your own',d:'Cold start to a tied bale to shut down, in MAN, with no help.',raw:1,solo:1,st:()=>({estop:true,m:760,strokes:5}),
+  fin:'',steps:[
+  {s:'Start the baler from cold.',ok:()=>S.mcr&&S.p1&&S.p2},
+  {s:'Finish the bale in the chamber by hand, up to full density.',ok:()=>S.made&&S.bl>4.7&&S.m>=1000},
+  {s:'Eject it with all five wires on.',ok:()=>out()&&S.log[0].w>4},
+  {s:'Park it: rams home, gate closed, conveyor and pumps off, key off.',ok:()=>!S.key&&S.r<=0&&S.e<=0&&S.g<=0&&S.conv===1}]}];
+let les=null,prog={};
+try{const v=JSON.parse(localStorage.getItem('baler-lessons')||'{}');if(v&&typeof v==='object')prog=v}catch(e){}
+const spot=id=>id==='fix'?$('fix'):C[id]||L[id];
+function centre(id){const g=C[id]||L[id],d=$('desk');if(!g||!small.matches)return;const a=g.getBoundingClientRect(),b=d.getBoundingClientRect();if(a.left<b.left+8||a.right>b.right-8)d.scrollTo({left:d.scrollLeft+a.left+a.width/2-b.left-d.clientWidth/2,behavior:'smooth'})}
+function lessonList(){const n=LES.filter(l=>prog[l.id]).length;
+ $('llist').innerHTML=LES.map((l,k)=>`<button data-n="${k}" class="${prog[l.id]?'ok':''}"><b>${k+1}</b><span><strong>${l.t}</strong>${l.d}</span><em>${prog[l.id]?'Done':'Start'}</em></button>`).join('');
+ $('lprog').textContent=n===LES.length?'All lessons done.':`${n} of ${LES.length} done`;$('lreset').hidden=!n}
+function begin(i){leave();const{log,n}=S,keep={log,n};
+ les={i,k:0,n0:n,t0:Date.now(),miss:0,show:false,tap:'',lw:'',done:false,ord:[],bad:[],f:[10,9,13,5][Math.floor(Math.random()*4)]};
+ S={...base(),...LES[i].st(),...keep};noteT=0;test=false;mv={c:0,j:0,g:0,d:0};fbtn();enter();
+ scrollTo({top:document.querySelector('header').offsetHeight,behavior:'instant'});tgt='';draw()}
+function leave(){if(!les)return;les=null;document.body.classList.remove('lesson');$('les').hidden=$('why2').hidden=true;$('opts').innerHTML='';noteT=0}
+const step_=()=>LES[les.i].steps[les.k];
+const choices=()=>{const o=step_().o;return typeof o==='function'?o():o};
+function enter(){const st=step_();Object.assign(les,{show:false,tap:'',bad:[],ord:[]});
+ if(st.o){les.ord=choices().map((_,k)=>k);for(let k=les.ord.length-1;k>0;k--){const m=Math.floor(Math.random()*(k+1));[les.ord[k],les.ord[m]]=[les.ord[m],les.ord[k]]}}
+ lessonPaint()}
+function lessonPaint(){const l=LES[les.i],st=step_(),o=$('opts');o.classList.toggle('ask',!!st.o&&!les.done);document.body.classList.add('lesson');$('les').hidden=false;
+ $('les-t').textContent=les.done?`${l.t}: done`:`${l.t}, step ${les.k+1} of ${l.steps.length}`;
+ $('les-b').style.width=(les.done?100:les.k/l.steps.length*100)+'%';
+ const w=les.done?'':st.n||'';$('why2').textContent=w;$('why2').hidden=!w;
+ o.innerHTML=les.done?`${les.i+1<LES.length?'<button class="go" data-a="next">Next lesson</button>':''}<button data-a="again">Do it again</button><button data-a="list">All lessons</button>`
+  :st.o?les.ord.map(k=>`<button data-o="${k}" ${les.bad.includes(k)?'disabled':''}>${choices()[k]}</button>`).join(''):st.b?`<button class="go" data-a="do">${st.b}</button>`:''}
+function forward(){const l=LES[les.i];noteT=0;if(les.k+1<l.steps.length){les.k++;enter();clack(.1);return}
+ les.done=true;prog[l.id]=1;try{localStorage.setItem('baler-lessons',JSON.stringify(prog))}catch(e){}lessonList();lessonPaint()}
+function pick(k){if(!les||les.done||!step_().o)return;if(k===0)return forward();les.miss++;if(!les.bad.includes(k))les.bad.push(k);say('Not that one. Try again.');lessonPaint()}
+function tapped(id){if(!les||les.done)return;const l=LES[les.i],st=step_();les.tap=id;if(l.solo||!st.t)return;const t=typeof st.t==='function'?st.t():st.t;
+ if(!t||id===t||st.ok&&st.ok())return;les.miss++;if(!l.raw&&id===guide().t)return;say(`That was ${NM[id]}. This step needs ${NM[t]}.`)}
+/* puts the current step in place of the coach's advice; if the machine has dropped out, the coach gets it going again first */
+function lessonStep(g){const l=LES[les.i];
+ if(les.done){g.nx=l.solo?les.res:l.fin;g.t='';return}
+ if(l.solo&&S.mode){say('Do this one in MAN.')}
+ if(why&&why!==les.lw&&l.solo)les.miss++;les.lw=why;
+ if(l.solo&&S.fault&&S.fault!==les.lf)les.miss++;les.lf=S.fault;
+ if(step_().ok&&step_().ok()){
+  if(l.solo&&les.k===l.steps.length-1){const s=Math.round((Date.now()-les.t0)/1000);les.res=`You ran it on your own in ${Math.floor(s/60)} min ${s%60} s, with ${les.miss||'no'} wrong move${les.miss===1?'':'s'}. The bale weighed ${S.log[0].lb.toLocaleString('en')} lb.`}
+  forward();return lessonStep(g)}
+ const st=step_();
+ if(!l.raw&&!st.o&&(S.estop||!S.key||!S.mcr||!S.p1||!S.p2||S.fault)&&g.nx)return;
+ g.nx=typeof st.s==='function'?st.s():st.s;g.watch=0;if(l.solo||st.o||st.b){g.t='';return}
+ let t=typeof st.t==='function'?st.t():st.t||'';
+ if(!t||SEL[t]&&wantPos(t,g.nx)===S[t]){t=st.w||(S.mode?'':watchLamp());g.watch=1}
+ g.t=t}
+$('llist').onclick=e=>{const b=e.target.closest('button');if(b)begin(+b.dataset.n)};
+$('opts').onclick=e=>{const b=e.target.closest('button');if(!b||!les)return;if(b.dataset.o)return pick(+b.dataset.o);
+ const a=b.dataset.a,i=les.i;if(a==='do'){step_().f();forward()}else if(a==='next')begin(i+1);else if(a==='again')begin(i);else{leave();draw();toLessons()}};
+$('les-x').onclick=()=>{leave();draw()};
+const toLessons=()=>scrollTo({top:scrollY+$('lessons').getBoundingClientRect().top-document.querySelector('.top').offsetHeight,behavior:'smooth'});
+$('go-les').onclick=toLessons;
+$('lreset').onclick=()=>{prog={};try{localStorage.removeItem('baler-lessons')}catch(e){}lessonList()};
+
+/* ---------- sound ---------- */
+let ac,hum,horn;
+function audio(){if(!sound||ac)return;try{ac=new(window.AudioContext||webkitAudioContext)();const mk=(t,f)=>{const o=ac.createOscillator(),g=ac.createGain();o.type=t;o.frequency.value=f;g.gain.value=0;o.connect(g).connect(ac.destination);o.start();return{o,g}};hum=[mk('sawtooth',59),mk('triangle',118)];horn=mk('square',420)}catch(e){ac=null}}
+function clack(v){if(!sound||!ac)return;const n=ac.sampleRate*.05,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let k=0;k<n;k++)d[k]=(Math.random()*2-1)*(1-k/n)**4;const s=ac.createBufferSource(),g=ac.createGain();g.gain.value=v;s.buffer=b;s.connect(g).connect(ac.destination);s.start()}
+function mix(){if(!ac)return;const t=ac.currentTime,f=(S.m1+S.m2)/2,l=S.P/4000,k=sound?1:0;hum[0].g.gain.setTargetAtTime(k*f*(.012+l*.03),t,.08);hum[0].o.frequency.setTargetAtTime(30+f*29-l*7,t,.1);hum[1].g.gain.setTargetAtTime(k*f*.03,t,.1);hum[1].o.frequency.setTargetAtTime(60+f*58-l*14,t,.1);horn.g.gain.setTargetAtTime(k*(S.alarm&&Math.sin(S.t*9)>0?.05:0),t,.01)}
+
+/* ---------- page ---------- */
+function slips(){const b=$('slips');b.innerHTML=S.log.length?S.log.map(l=>`<div class="slip">Bale ${+l.n}, ${esc(l.t)}<b>${(+l.lb).toLocaleString('en')} lb</b>${l.part?'<strong>Partial bale</strong><br>':''}${+l.w} wires, ${+l.s} strokes<br>${(+l.psi).toLocaleString('en')} psi, ${esc(l.d)} density${l.p?'':'<br><em>Not printed yet</em>'}</div>`).join(''):'<p style="margin:0">No bales yet. The first one drops a ticket here when it clears the strapper.</p>'}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+$('faults').innerHTML=F.slice(1).map(([n,d],k)=>`<button data-i="${k+1}" aria-pressed="false"><b>${String(k+1).padStart(2,'0')}</b><span><strong>${n}</strong>${d}</span></button>`).join('');
+$('ref').innerHTML=LG.map(([,h,,ls])=>`<div><h3>${h}</h3><dl>${ls.map(l=>`<dt>${(l[3]+' '+l[4]).replace('&','&amp;')}</dt><dd>${l[6]}</dd>`).join('')}</dl></div>`).join('');
+const fbtn=()=>document.querySelectorAll('#faults button').forEach(b=>b.setAttribute('aria-pressed',!!S.inj[b.dataset.i]&&S.myst!=b.dataset.i));
+$('faults').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.i;if(S.inj[k])delete S.inj[k];else S.inj[k]=true;if(S.myst==k)S.myst=0;fbtn()};
+$('mystery').onclick=()=>{S.inj={};S.myst=1+Math.floor(Math.random()*16);S.inj[S.myst]=true;fbtn();say('A hidden fault is in the machine. Run it and watch the display.')};
+$('fix').onclick=()=>{const m=S.myst;S.inj={};S.myst=0;fbtn();say(m?`Repaired. It was code ${String(m).padStart(2,'0')}: ${F[m][0].toLowerCase()}.`:'Everything repaired.')};
+const load=k=>{leave();const{log,n}=S;S=PRE[k]();S.log=log;S.n=n;noteT=0;mv={c:0,j:0,g:0,d:0};fbtn();draw()};
+for(const k of['photo','cold','auto'])$('pre-'+k).onclick=()=>load(k);
+const spd=v=>{speed=v;document.querySelectorAll('#speeds button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===v))};
+$('speeds').onclick=e=>{const v=+e.target.dataset?.s;if(v)spd(v)};
+$('coach').onclick=()=>{coachOn=!coachOn;$('coach').setAttribute('aria-pressed',coachOn);draw()};
+$('snd').onclick=()=>{sound=!sound;$('snd').setAttribute('aria-pressed',sound);audio();ac?.resume?.()};
+const small=matchMedia('(max-width:760px)');let whole=false;
+const zoom=()=>{$('desk').classList.toggle('zoom',small.matches&&!whole);$('zoomb').setAttribute('aria-pressed',!whole)};
+small.addEventListener('change',zoom);$('zoomb').onclick=()=>{whole=!whole;zoom()};
+$('find').onclick=()=>{if(les){les.show=true;draw()}if(tgt)bring(tgt)};
+
+let last=0;
+function frame(t){const dt=Math.min(.1,(t-last)/1000||0)*speed;last=t;let n=Math.max(1,Math.ceil(dt/.02));for(let k=0;k<n;k++)tick(dt/n);draw();yard();mix();requestAnimationFrame(frame)}
+function start(d){if(d&&d.S&&d.S.log){S={...base(),...d.S};spd(d.speed||1)}else spd(1);zoom();fbtn();slips();lessonList();if(d?.les&&LES[d.les.i]){les=d.les;lessonPaint()}ro.observe(cv);draw();requestAnimationFrame(frame)}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({S,speed,les}));
+window.baler={get S(){return S},get les(){return les},get LES(){return LES},begin,pick,tick,use,load,guide,step};
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body>
+</html>
