@@ -33,4 +33,5 @@ Some plates on the real panel are worn away, so these positions are guesses:
 ## Files
 
 - `index.html`: the whole simulator (page, styles and code in one file)
+- `CHANGELOG.md`: what changed in each version
 - `README.md`: this page
