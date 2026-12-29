@@ -4,6 +4,13 @@ What changed in each version of the baler control panel simulator, newest first.
 
 Version numbers go up like this: the last number for a fix, the middle one for something new, and the first one for a change that breaks how it worked before.
 
+## v1.0.1 (2026-12-28)
+
+Only the GitHub page changed. The simulator is the same as v1.0.0.
+
+- Rewrote the README, with a link to the live simulator, pictures and a list of the lessons
+- Corrected the spelling of "personnel"
+
 ## v1.0.0 (2026-12-25)
 
 First numbered version. It is the same simulator that was added to this repository on 2026-12-24.
